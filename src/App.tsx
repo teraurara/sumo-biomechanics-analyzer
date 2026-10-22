@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import Wrestler from "./components/Wrestler";
+import { useControls } from "leva";
 
 const DOHYO_DIAMETER = 4.55;
 const DOHYO_RADIUS = DOHYO_DIAMETER / 2;
@@ -184,6 +185,51 @@ function Ground() {
 }
 
 export default function App() {
+  const {
+    subjectHeightCm,
+    subjectWeightKg,
+  } = useControls(
+    "主体力士",
+    {
+      subjectHeightCm: {
+        value: 180,
+        min: 140,
+        max: 230,
+        step: 1,
+        label: "身長 cm",
+      },
+      subjectWeightKg: {
+        value: 120,
+        min: 40,
+        max: 300,
+        step: 1,
+        label: "体重 kg",
+      },
+    },
+  );
+
+  const {
+    objectHeightCm,
+    objectWeightKg,
+  } = useControls(
+    "客体力士",
+    {
+      objectHeightCm: {
+        value: 180,
+        min: 140,
+        max: 230,
+        step: 1,
+        label: "身長 cm",
+      },
+      objectWeightKg: {
+        value: 120,
+        min: 40,
+        max: 300,
+        step: 1,
+        label: "体重 kg",
+      },
+    },
+  );
   return (
     <Canvas
       shadows
@@ -213,8 +259,21 @@ export default function App() {
 
 
       <Wrestler
-        position={[0, DOHYO_HEIGHT / 2, 0]}
-        heightCm={180}
+        role="subject"
+        position={[-0.85, DOHYO_HEIGHT / 2, 0]}
+        rotation={[0, Math.PI / 2, 0]}
+        heightCm={subjectHeightCm}
+        weightKg={subjectWeightKg}
+        color="#ffffff"
+      />
+
+      <Wrestler
+        role="object"
+        position={[0.85, DOHYO_HEIGHT / 2, 0]}
+        rotation={[0, -Math.PI / 2, 0]}
+        heightCm={objectHeightCm}
+        weightKg={objectWeightKg}
+        color="#d9e8ff"
       />
 
       <OrbitControls makeDefault />
