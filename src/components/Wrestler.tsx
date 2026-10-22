@@ -1,4 +1,8 @@
 import * as THREE from "three";
+import {
+  createBodyDimensions,
+  createMassDistribution,
+} from "../models/bodyModel";
 
 type Point3D = [number, number, number];
 
@@ -17,7 +21,11 @@ interface JointProps {
 
 interface WrestlerProps {
   position?: Point3D;
+  rotation?: Point3D;
   heightCm?: number;
+  weightKg?: number;
+  color?: string;
+  role?: "subject" | "object";
 }
 
 function Link({
@@ -39,6 +47,10 @@ function Link({
     .sub(startVector);
 
   const length = direction.length();
+
+  if (length <= 0.0001) {
+    return null;
+  }
 
   const quaternion = new THREE.Quaternion().setFromUnitVectors(
     new THREE.Vector3(0, 1, 0),
@@ -85,82 +97,235 @@ function Joint({
 
 export default function Wrestler({
   position = [0, 0, 0],
+  rotation = [0, 0, 0],
   heightCm = 180,
+  weightKg = 120,
+  color = "#ffffff",
+  role = "object",
 }: WrestlerProps) {
-  const scale = heightCm / 180;
+  const dimensions = createBodyDimensions({
+    heightCm,
+    weightKg,
+  });
 
-  const pelvis: Point3D = [0, 0.96, 0];
-  const lowerSpine: Point3D = [0, 1.17, 0];
-  const upperSpine: Point3D = [0, 1.39, 0];
-  const neck: Point3D = [0, 1.52, 0];
+  const masses = createMassDistribution({
+    heightCm,
+    weightKg,
+  });
 
-  const leftShoulder: Point3D = [-0.23, 1.42, 0];
-  const rightShoulder: Point3D = [0.23, 1.42, 0];
+  const heightScale = dimensions.heightM / 1.8;
+  const thickness = dimensions.bodyThicknessScale;
 
-  const leftElbow: Point3D = [-0.39, 1.17, 0.02];
-  const rightElbow: Point3D = [0.39, 1.17, 0.02];
+  const footHeight = 0.1 * heightScale;
+  const ankleY = footHeight + 0.07 * heightScale;
+  const kneeY = ankleY + dimensions.lowerLegLength;
+  const hipY = kneeY + dimensions.thighLength;
 
-  const leftWrist: Point3D = [-0.42, 0.94, 0.04];
-  const rightWrist: Point3D = [0.42, 0.94, 0.04];
+  const pelvis: Point3D = [0, hipY + 0.02, 0];
 
-  const leftHand: Point3D = [-0.42, 0.84, 0.05];
-  const rightHand: Point3D = [0.42, 0.84, 0.05];
+  const lowerSpine: Point3D = [
+    0,
+    hipY + dimensions.torsoLength * 0.38,
+    0,
+  ];
 
-  const leftHip: Point3D = [-0.12, 0.94, 0];
-  const rightHip: Point3D = [0.12, 0.94, 0];
+  const upperSpine: Point3D = [
+    0,
+    hipY + dimensions.torsoLength * 0.82,
+    0,
+  ];
 
-  const leftKnee: Point3D = [-0.15, 0.54, 0];
-  const rightKnee: Point3D = [0.15, 0.54, 0];
+  const neck: Point3D = [
+    0,
+    hipY + dimensions.torsoLength,
+    0,
+  ];
 
-  const leftAnkle: Point3D = [-0.16, 0.14, 0];
-  const rightAnkle: Point3D = [0.16, 0.14, 0];
+  const shoulderHalfWidth = dimensions.shoulderWidth / 2;
+  const hipHalfWidth = dimensions.hipWidth / 2;
+
+  const leftShoulder: Point3D = [
+    -shoulderHalfWidth,
+    upperSpine[1],
+    0,
+  ];
+
+  const rightShoulder: Point3D = [
+    shoulderHalfWidth,
+    upperSpine[1],
+    0,
+  ];
+
+  const armOutwardFactor = 0.52;
+
+  const leftElbow: Point3D = [
+    leftShoulder[0] -
+      dimensions.upperArmLength * armOutwardFactor,
+    leftShoulder[1] -
+      dimensions.upperArmLength * 0.85,
+    0.02,
+  ];
+
+  const rightElbow: Point3D = [
+    rightShoulder[0] +
+      dimensions.upperArmLength * armOutwardFactor,
+    rightShoulder[1] -
+      dimensions.upperArmLength * 0.85,
+    0.02,
+  ];
+
+  const leftWrist: Point3D = [
+    leftElbow[0] - dimensions.forearmLength * 0.12,
+    leftElbow[1] - dimensions.forearmLength,
+    0.04,
+  ];
+
+  const rightWrist: Point3D = [
+    rightElbow[0] + dimensions.forearmLength * 0.12,
+    rightElbow[1] - dimensions.forearmLength,
+    0.04,
+  ];
+
+  const leftHand: Point3D = [
+    leftWrist[0],
+    leftWrist[1] - dimensions.handLength,
+    0.06,
+  ];
+
+  const rightHand: Point3D = [
+    rightWrist[0],
+    rightWrist[1] - dimensions.handLength,
+    0.06,
+  ];
+
+  const leftHip: Point3D = [
+    -hipHalfWidth,
+    hipY,
+    0,
+  ];
+
+  const rightHip: Point3D = [
+    hipHalfWidth,
+    hipY,
+    0,
+  ];
+
+  const leftKnee: Point3D = [
+    -hipHalfWidth * 1.12,
+    kneeY,
+    0,
+  ];
+
+  const rightKnee: Point3D = [
+    hipHalfWidth * 1.12,
+    kneeY,
+    0,
+  ];
+
+  const leftAnkle: Point3D = [
+    -hipHalfWidth * 1.18,
+    ankleY,
+    0,
+  ];
+
+  const rightAnkle: Point3D = [
+    hipHalfWidth * 1.18,
+    ankleY,
+    0,
+  ];
+
+  const headCenterY =
+    neck[1] +
+    dimensions.neckLength +
+    dimensions.headRadius;
+
+  const armRadius =
+    0.064 * heightScale * thickness;
+
+  const forearmRadius =
+    0.055 * heightScale * thickness;
+
+  const thighRadius =
+    0.095 * heightScale * thickness;
+
+  const lowerLegRadius =
+    0.076 * heightScale * thickness;
+
+  const torsoRadius =
+    0.125 * heightScale * thickness;
 
   return (
     <group
       position={position}
-      scale={[scale, scale, scale]}
+      rotation={rotation}
+      userData={{
+        role,
+        profile: {
+          heightCm,
+          weightKg,
+        },
+        dimensions,
+        masses,
+      }}
     >
       <mesh
-        position={[0, 1.67, 0]}
+        position={[0, headCenterY, 0]}
         castShadow
         receiveShadow
       >
-        <sphereGeometry args={[0.14, 24, 24]} />
+        <sphereGeometry
+          args={[
+            dimensions.headRadius * thickness,
+            24,
+            24,
+          ]}
+        />
         <meshStandardMaterial
-          color="#ffffff"
+          color={color}
           roughness={0.65}
         />
       </mesh>
 
       <Link
         start={neck}
-        end={[0, 1.58, 0]}
-        radius={0.07}
+        end={[
+          0,
+          neck[1] + dimensions.neckLength,
+          0,
+        ]}
+        radius={
+          0.07 *
+          heightScale *
+          thickness
+        }
       />
 
       <Link
         start={pelvis}
         end={lowerSpine}
-        radius={0.11}
+        radius={torsoRadius * 0.86}
       />
+
       <Link
         start={lowerSpine}
         end={upperSpine}
-        radius={0.13}
+        radius={torsoRadius}
       />
+
       <Link
         start={upperSpine}
         end={neck}
-        radius={0.09}
+        radius={torsoRadius * 0.74}
       />
 
       <Joint
         position={lowerSpine}
-        radius={0.12}
+        radius={torsoRadius * 0.92}
       />
+
       <Joint
         position={upperSpine}
-        radius={0.14}
+        radius={torsoRadius * 1.08}
       />
 
       <mesh
@@ -168,9 +333,15 @@ export default function Wrestler({
         castShadow
         receiveShadow
       >
-        <boxGeometry args={[0.32, 0.2, 0.2]} />
+        <boxGeometry
+          args={[
+            dimensions.hipWidth,
+            dimensions.pelvisHeight,
+            0.2 * heightScale * thickness,
+          ]}
+        />
         <meshStandardMaterial
-          color="#f0f0f0"
+          color={color}
           roughness={0.7}
         />
       </mesh>
@@ -178,147 +349,185 @@ export default function Wrestler({
       <Link
         start={upperSpine}
         end={leftShoulder}
-        radius={0.075}
+        radius={armRadius * 1.08}
       />
+
       <Link
         start={leftShoulder}
         end={leftElbow}
-        radius={0.065}
+        radius={armRadius}
       />
+
       <Link
         start={leftElbow}
         end={leftWrist}
-        radius={0.055}
+        radius={forearmRadius}
       />
+
       <Link
         start={leftWrist}
         end={leftHand}
-        radius={0.05}
+        radius={forearmRadius * 0.82}
       />
 
       <Joint
         position={leftShoulder}
-        radius={0.085}
+        radius={armRadius * 1.28}
       />
+
       <Joint
         position={leftElbow}
-        radius={0.07}
+        radius={armRadius * 1.05}
       />
+
       <Joint
         position={leftWrist}
-        radius={0.06}
+        radius={forearmRadius}
       />
+
       <Joint
         position={leftHand}
-        radius={0.07}
+        radius={forearmRadius * 1.2}
       />
 
       <Link
         start={upperSpine}
         end={rightShoulder}
-        radius={0.075}
+        radius={armRadius * 1.08}
       />
+
       <Link
         start={rightShoulder}
         end={rightElbow}
-        radius={0.065}
+        radius={armRadius}
       />
+
       <Link
         start={rightElbow}
         end={rightWrist}
-        radius={0.055}
+        radius={forearmRadius}
       />
+
       <Link
         start={rightWrist}
         end={rightHand}
-        radius={0.05}
+        radius={forearmRadius * 0.82}
       />
 
       <Joint
         position={rightShoulder}
-        radius={0.085}
+        radius={armRadius * 1.28}
       />
+
       <Joint
         position={rightElbow}
-        radius={0.07}
+        radius={armRadius * 1.05}
       />
+
       <Joint
         position={rightWrist}
-        radius={0.06}
+        radius={forearmRadius}
       />
+
       <Joint
         position={rightHand}
-        radius={0.07}
+        radius={forearmRadius * 1.2}
       />
 
       <Link
         start={leftHip}
         end={leftKnee}
-        radius={0.09}
+        radius={thighRadius}
       />
+
       <Link
         start={leftKnee}
         end={leftAnkle}
-        radius={0.075}
+        radius={lowerLegRadius}
       />
 
       <Joint
         position={leftHip}
-        radius={0.1}
+        radius={thighRadius * 1.12}
       />
+
       <Joint
         position={leftKnee}
-        radius={0.085}
+        radius={thighRadius * 0.92}
       />
+
       <Joint
         position={leftAnkle}
-        radius={0.07}
+        radius={lowerLegRadius * 0.88}
       />
 
       <Link
         start={rightHip}
         end={rightKnee}
-        radius={0.09}
+        radius={thighRadius}
       />
+
       <Link
         start={rightKnee}
         end={rightAnkle}
-        radius={0.075}
+        radius={lowerLegRadius}
       />
 
       <Joint
         position={rightHip}
-        radius={0.1}
+        radius={thighRadius * 1.12}
       />
+
       <Joint
         position={rightKnee}
-        radius={0.085}
+        radius={thighRadius * 0.92}
       />
+
       <Joint
         position={rightAnkle}
-        radius={0.07}
+        radius={lowerLegRadius * 0.88}
       />
 
       <mesh
-        position={[-0.16, 0.065, 0.07]}
+        position={[
+          leftAnkle[0],
+          footHeight / 2,
+          dimensions.footLength * 0.24,
+        ]}
         castShadow
         receiveShadow
       >
-        <boxGeometry args={[0.14, 0.1, 0.32]} />
+        <boxGeometry
+          args={[
+            dimensions.footWidth,
+            footHeight,
+            dimensions.footLength,
+          ]}
+        />
         <meshStandardMaterial
-          color="#ffffff"
+          color={color}
           roughness={0.75}
         />
       </mesh>
 
       <mesh
-        position={[0.16, 0.065, 0.07]}
+        position={[
+          rightAnkle[0],
+          footHeight / 2,
+          dimensions.footLength * 0.24,
+        ]}
         castShadow
         receiveShadow
       >
-        <boxGeometry args={[0.14, 0.1, 0.32]} />
+        <boxGeometry
+          args={[
+            dimensions.footWidth,
+            footHeight,
+            dimensions.footLength,
+          ]}
+        />
         <meshStandardMaterial
-          color="#ffffff"
+          color={color}
           roughness={0.75}
         />
       </mesh>
