@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
+import Wrestler from "./components/Wrestler";
 
 const DOHYO_DIAMETER = 4.55;
 const DOHYO_RADIUS = DOHYO_DIAMETER / 2;
@@ -209,6 +210,12 @@ export default function App() {
       <Ground />
 
       <Dohyo />
+
+
+      <Wrestler
+        position={[0, DOHYO_HEIGHT / 2, 0]}
+        heightCm={180}
+      />
 
       <OrbitControls makeDefault />
     </Canvas>
