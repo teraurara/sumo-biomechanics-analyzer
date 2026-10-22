@@ -1,3 +1,4 @@
+import { useState } from "react";
 import * as THREE from "three";
 import {
   createBodyDimensions,
@@ -14,8 +15,11 @@ interface LinkProps {
 }
 
 interface JointProps {
+  name: string;
   position: Point3D;
   radius: number;
+  selectedJoint: string | null;
+  onSelect: (jointName: string) => void;
   color?: string;
 }
 
@@ -76,19 +80,39 @@ function Link({
 }
 
 function Joint({
+  name,
   position,
   radius,
+  selectedJoint,
+  onSelect,
   color = "#ffffff",
 }: JointProps) {
+  const isSelected = selectedJoint === name;
+
   return (
     <mesh
       position={position}
       castShadow
       receiveShadow
+      scale={isSelected ? 1.18 : 1}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        onSelect(name);
+      }}
+      onPointerEnter={(event) => {
+        event.stopPropagation();
+        document.body.style.cursor = "pointer";
+      }}
+      onPointerLeave={() => {
+        document.body.style.cursor = "default";
+      }}
     >
       <sphereGeometry args={[radius, 20, 20]} />
+
       <meshStandardMaterial
-        color={color}
+        color={isSelected ? "#ff8c00" : color}
+        emissive={isSelected ? "#7a2f00" : "#000000"}
+        emissiveIntensity={isSelected ? 0.45 : 0}
         roughness={0.65}
       />
     </mesh>
@@ -112,6 +136,17 @@ export default function Wrestler({
     heightCm,
     weightKg,
   });
+
+  const [selectedJoint, setSelectedJoint] =
+    useState<string | null>(null);
+
+  const selectJoint = (jointName: string) => {
+    setSelectedJoint(jointName);
+
+    console.log(
+      `[${role}] selected joint: ${jointName}`,
+    );
+  };
 
   const heightScale = dimensions.heightM / 1.8;
   const thickness = dimensions.bodyThicknessScale;
@@ -319,11 +354,17 @@ export default function Wrestler({
       />
 
       <Joint
+        name="lowerSpine"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={lowerSpine}
         radius={torsoRadius * 0.92}
       />
 
       <Joint
+        name="upperSpine"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={upperSpine}
         radius={torsoRadius * 1.08}
       />
@@ -371,21 +412,33 @@ export default function Wrestler({
       />
 
       <Joint
+        name="leftShoulder"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={leftShoulder}
         radius={armRadius * 1.28}
       />
 
       <Joint
+        name="leftElbow"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={leftElbow}
         radius={armRadius * 1.05}
       />
 
       <Joint
+        name="leftWrist"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={leftWrist}
         radius={forearmRadius}
       />
 
       <Joint
+        name="leftHand"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={leftHand}
         radius={forearmRadius * 1.2}
       />
@@ -415,21 +468,33 @@ export default function Wrestler({
       />
 
       <Joint
+        name="rightShoulder"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={rightShoulder}
         radius={armRadius * 1.28}
       />
 
       <Joint
+        name="rightElbow"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={rightElbow}
         radius={armRadius * 1.05}
       />
 
       <Joint
+        name="rightWrist"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={rightWrist}
         radius={forearmRadius}
       />
 
       <Joint
+        name="rightHand"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={rightHand}
         radius={forearmRadius * 1.2}
       />
@@ -447,16 +512,25 @@ export default function Wrestler({
       />
 
       <Joint
+        name="leftHip"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={leftHip}
         radius={thighRadius * 1.12}
       />
 
       <Joint
+        name="leftKnee"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={leftKnee}
         radius={thighRadius * 0.92}
       />
 
       <Joint
+        name="leftAnkle"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={leftAnkle}
         radius={lowerLegRadius * 0.88}
       />
@@ -474,16 +548,25 @@ export default function Wrestler({
       />
 
       <Joint
+        name="rightHip"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={rightHip}
         radius={thighRadius * 1.12}
       />
 
       <Joint
+        name="rightKnee"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={rightKnee}
         radius={thighRadius * 0.92}
       />
 
       <Joint
+        name="rightAnkle"
+        selectedJoint={selectedJoint}
+        onSelect={selectJoint}
         position={rightAnkle}
         radius={lowerLegRadius * 0.88}
       />
