@@ -1,5 +1,6 @@
 import { useState } from "react";
 import * as THREE from "three";
+import { getJointDefinition } from "../models/jointLimits";
 import {
   createBodyDimensions,
   createMassDistribution,
@@ -143,8 +144,25 @@ export default function Wrestler({
   const selectJoint = (jointName: string) => {
     setSelectedJoint(jointName);
 
+    const definition =
+      getJointDefinition(jointName);
+
+    if (!definition) {
+      console.log(
+        `[${role}] selected joint: ${jointName}`,
+      );
+
+      return;
+    }
+
     console.log(
-      `[${role}] selected joint: ${jointName}`,
+      `[${role}] selected joint`,
+      {
+        id: definition.id,
+        label: definition.label,
+        type: definition.type,
+        limits: definition.limits,
+      },
     );
   };
 
