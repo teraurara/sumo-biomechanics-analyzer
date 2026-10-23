@@ -1,4 +1,7 @@
-export type RotationAxis = "x" | "y" | "z";
+export type RotationAxis =
+  | "x"
+  | "y"
+  | "z";
 
 export interface AxisLimit {
   minDeg: number;
@@ -19,31 +22,16 @@ export type JointType =
   | "hip"
   | "knee"
   | "ankle"
-  | "handTarget";
+  | "hand";
 
 export interface JointDefinition {
   id: string;
   label: string;
   type: JointType;
   limits: JointLimits;
+  primaryAxis: RotationAxis;
+  asymmetric: boolean;
 }
-
-/*
- * v1で使用する暫定可動域。
- *
- * x:
- *   主に屈曲・伸展
- *
- * y:
- *   主に内旋・外旋
- *
- * z:
- *   主に外転・内転または側屈
- *
- * 数値は右手系のローカル座標における角度制限。
- * 実際の解剖学的角度との対応は、IK実装時に
- * 各関節のローカル軸方向を確認して調整する。
- */
 
 const lockedAxis = (): AxisLimit => ({
   minDeg: 0,
@@ -52,16 +40,18 @@ const lockedAxis = (): AxisLimit => ({
 
 const createShoulderLimits = (): JointLimits => ({
   x: {
-    minDeg: -60,
-    maxDeg: 170,
+    minDeg: -100,
+    maxDeg: -10,
   },
+
   y: {
-    minDeg: -80,
-    maxDeg: 80,
+    minDeg: -180,
+    maxDeg: 30,
   },
+
   z: {
-    minDeg: -30,
-    maxDeg: 170,
+    minDeg: -100,
+    maxDeg: 45,
   },
 });
 
@@ -70,14 +60,13 @@ const createElbowLimits = (): JointLimits => ({
     minDeg: 0,
     maxDeg: 145,
   },
+
   y: {
     minDeg: -80,
     maxDeg: 80,
   },
-  z: {
-    minDeg: -5,
-    maxDeg: 5,
-  },
+
+  z: lockedAxis(),
 });
 
 const createWristLimits = (): JointLimits => ({
@@ -85,10 +74,12 @@ const createWristLimits = (): JointLimits => ({
     minDeg: -70,
     maxDeg: 80,
   },
+
   y: {
     minDeg: -20,
     maxDeg: 20,
   },
+
   z: {
     minDeg: -30,
     maxDeg: 20,
@@ -100,10 +91,12 @@ const createSpineLimits = (): JointLimits => ({
     minDeg: -25,
     maxDeg: 35,
   },
+
   y: {
     minDeg: -30,
     maxDeg: 30,
   },
+
   z: {
     minDeg: -25,
     maxDeg: 25,
@@ -115,10 +108,12 @@ const createHipLimits = (): JointLimits => ({
     minDeg: -30,
     maxDeg: 120,
   },
+
   y: {
     minDeg: -45,
     maxDeg: 45,
   },
+
   z: {
     minDeg: -30,
     maxDeg: 45,
@@ -130,14 +125,13 @@ const createKneeLimits = (): JointLimits => ({
     minDeg: 0,
     maxDeg: 145,
   },
+
   y: {
     minDeg: -10,
     maxDeg: 10,
   },
-  z: {
-    minDeg: -5,
-    maxDeg: 5,
-  },
+
+  z: lockedAxis(),
 });
 
 const createAnkleLimits = (): JointLimits => ({
@@ -145,17 +139,19 @@ const createAnkleLimits = (): JointLimits => ({
     minDeg: -50,
     maxDeg: 25,
   },
+
   y: {
     minDeg: -20,
     maxDeg: 20,
   },
+
   z: {
     minDeg: -30,
     maxDeg: 20,
   },
 });
 
-const createHandTargetLimits = (): JointLimits => ({
+const createHandLimits = (): JointLimits => ({
   x: lockedAxis(),
   y: lockedAxis(),
   z: lockedAxis(),
@@ -170,6 +166,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "腰椎",
     type: "spine",
     limits: createSpineLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 
   upperSpine: {
@@ -177,6 +175,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "胸椎",
     type: "spine",
     limits: createSpineLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 
   leftShoulder: {
@@ -184,6 +184,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "左肩",
     type: "shoulder",
     limits: createShoulderLimits(),
+    primaryAxis: "z",
+    asymmetric: true,
   },
 
   rightShoulder: {
@@ -191,6 +193,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "右肩",
     type: "shoulder",
     limits: createShoulderLimits(),
+    primaryAxis: "z",
+    asymmetric: true,
   },
 
   leftElbow: {
@@ -198,6 +202,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "左肘",
     type: "elbow",
     limits: createElbowLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 
   rightElbow: {
@@ -205,6 +211,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "右肘",
     type: "elbow",
     limits: createElbowLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 
   leftWrist: {
@@ -212,6 +220,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "左手首",
     type: "wrist",
     limits: createWristLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 
   rightWrist: {
@@ -219,20 +229,26 @@ export const JOINT_DEFINITIONS: Record<
     label: "右手首",
     type: "wrist",
     limits: createWristLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 
   leftHand: {
     id: "leftHand",
-    label: "左手操作点",
-    type: "handTarget",
-    limits: createHandTargetLimits(),
+    label: "左手",
+    type: "hand",
+    limits: createHandLimits(),
+    primaryAxis: "x",
+    asymmetric: false,
   },
 
   rightHand: {
     id: "rightHand",
-    label: "右手操作点",
-    type: "handTarget",
-    limits: createHandTargetLimits(),
+    label: "右手",
+    type: "hand",
+    limits: createHandLimits(),
+    primaryAxis: "x",
+    asymmetric: false,
   },
 
   leftHip: {
@@ -240,6 +256,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "左股関節",
     type: "hip",
     limits: createHipLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 
   rightHip: {
@@ -247,6 +265,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "右股関節",
     type: "hip",
     limits: createHipLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 
   leftKnee: {
@@ -254,6 +274,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "左膝",
     type: "knee",
     limits: createKneeLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 
   rightKnee: {
@@ -261,6 +283,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "右膝",
     type: "knee",
     limits: createKneeLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 
   leftAnkle: {
@@ -268,6 +292,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "左足首",
     type: "ankle",
     limits: createAnkleLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 
   rightAnkle: {
@@ -275,6 +301,8 @@ export const JOINT_DEFINITIONS: Record<
     label: "右足首",
     type: "ankle",
     limits: createAnkleLimits(),
+    primaryAxis: "x",
+    asymmetric: true,
   },
 };
 
@@ -289,35 +317,47 @@ export function clampJointAngle(
   axis: RotationAxis,
   angleDeg: number,
 ): number {
-  const definition = getJointDefinition(jointId);
+  const definition =
+    getJointDefinition(jointId);
 
   if (!definition) {
     return angleDeg;
   }
 
-  const limit = definition.limits[axis];
+  const limit =
+    definition.limits[axis];
 
   return Math.min(
-    Math.max(angleDeg, limit.minDeg),
+    Math.max(
+      angleDeg,
+      limit.minDeg,
+    ),
     limit.maxDeg,
   );
 }
 
-export function isAngleWithinLimit(
+export function isAtJointLimit(
   jointId: string,
   axis: RotationAxis,
   angleDeg: number,
+  tolerance = 0.5,
 ): boolean {
-  const definition = getJointDefinition(jointId);
+  const definition =
+    getJointDefinition(jointId);
 
   if (!definition) {
-    return true;
+    return false;
   }
 
-  const limit = definition.limits[axis];
+  const limit =
+    definition.limits[axis];
 
   return (
-    angleDeg >= limit.minDeg &&
-    angleDeg <= limit.maxDeg
+    Math.abs(
+      angleDeg - limit.minDeg,
+    ) <= tolerance ||
+    Math.abs(
+      angleDeg - limit.maxDeg,
+    ) <= tolerance
   );
 }

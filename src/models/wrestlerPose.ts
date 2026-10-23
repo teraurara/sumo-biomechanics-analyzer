@@ -4,25 +4,35 @@ export type Point3D = [
   number,
 ];
 
+export type Rotation3D = [
+  number,
+  number,
+  number,
+];
+
 export interface ArmPose {
-  wristTarget: Point3D;
-  wristRotation: Point3D;
+  shoulderRotation: Rotation3D;
+  elbowRotation: Rotation3D;
+  wristRotation: Rotation3D;
 }
 
 export interface LegPose {
+  hipRotation: Rotation3D;
+  kneeRotation: Rotation3D;
+  ankleRotation: Rotation3D;
   footTarget: Point3D;
-  footRotation: Point3D;
+  footRotation: Rotation3D;
   grounded: boolean;
 }
 
 export interface SpinePose {
-  lowerRotation: Point3D;
-  upperRotation: Point3D;
+  lowerRotation: Rotation3D;
+  upperRotation: Rotation3D;
 }
 
 export interface WrestlerPose {
   pelvisPosition: Point3D;
-  pelvisRotation: Point3D;
+  pelvisRotation: Rotation3D;
 
   spine: SpinePose;
 
@@ -34,62 +44,140 @@ export interface WrestlerPose {
 }
 
 export interface CreateDefaultPoseOptions {
-  leftWristTarget: Point3D;
-  rightWristTarget: Point3D;
   leftFootTarget: Point3D;
   rightFootTarget: Point3D;
+}
+
+export function createDefaultArmPose(): ArmPose {
+  return {
+    shoulderRotation: [
+      -10,
+      0,
+      0,
+    ],
+
+    elbowRotation: [
+      15,
+      0,
+      0,
+    ],
+
+    wristRotation: [
+      0,
+      0,
+      0,
+    ],
+  };
 }
 
 export function createDefaultWrestlerPose(
   options: CreateDefaultPoseOptions,
 ): WrestlerPose {
   return {
-    pelvisPosition: [0, 0, 0],
-    pelvisRotation: [0, 0, 0],
+    pelvisPosition: [
+      0,
+      0,
+      0,
+    ],
+
+    pelvisRotation: [
+      0,
+      0,
+      0,
+    ],
 
     spine: {
-      lowerRotation: [0, 0, 0],
-      upperRotation: [0, 0, 0],
+      lowerRotation: [
+        0,
+        0,
+        0,
+      ],
+
+      upperRotation: [
+        0,
+        0,
+        0,
+      ],
     },
 
-    leftArm: {
-      wristTarget: [
-        ...options.leftWristTarget,
-      ],
-      wristRotation: [0, 0, 0],
-    },
+    leftArm: createDefaultArmPose(),
 
-    rightArm: {
-      wristTarget: [
-        ...options.rightWristTarget,
-      ],
-      wristRotation: [0, 0, 0],
-    },
+    rightArm: createDefaultArmPose(),
 
     leftLeg: {
+      hipRotation: [
+        0,
+        0,
+        0,
+      ],
+
+      kneeRotation: [
+        0,
+        0,
+        0,
+      ],
+
+      ankleRotation: [
+        0,
+        0,
+        0,
+      ],
+
       footTarget: [
         ...options.leftFootTarget,
       ],
-      footRotation: [0, 0, 0],
+
+      footRotation: [
+        0,
+        0,
+        0,
+      ],
+
       grounded: true,
     },
 
     rightLeg: {
+      hipRotation: [
+        0,
+        0,
+        0,
+      ],
+
+      kneeRotation: [
+        0,
+        0,
+        0,
+      ],
+
+      ankleRotation: [
+        0,
+        0,
+        0,
+      ],
+
       footTarget: [
         ...options.rightFootTarget,
       ],
-      footRotation: [0, 0, 0],
+
+      footRotation: [
+        0,
+        0,
+        0,
+      ],
+
       grounded: true,
     },
   };
 }
 
-export function copyPoint(
-  point: Point3D,
-): Point3D {
+export function degreesToRadians(
+  rotation: Rotation3D,
+): Rotation3D {
+  const factor = Math.PI / 180;
+
   return [
-    point[0],
-    point[1],
-    point[2],
+    rotation[0] * factor,
+    rotation[1] * factor,
+    rotation[2] * factor,
   ];
 }
