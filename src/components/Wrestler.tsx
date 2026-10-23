@@ -1,5 +1,6 @@
 import { useState } from "react";
 import * as THREE from "three";
+import DraggableArm from "./DraggableArm";
 import { getJointDefinition } from "../models/jointLimits";
 import {
   createBodyDimensions,
@@ -31,6 +32,7 @@ interface WrestlerProps {
   weightKg?: number;
   color?: string;
   role?: "subject" | "object";
+  jointEditEnabled?: boolean;
 }
 
 function Link({
@@ -127,6 +129,7 @@ export default function Wrestler({
   weightKg = 120,
   color = "#ffffff",
   role = "object",
+  jointEditEnabled = false,
 }: WrestlerProps) {
   const dimensions = createBodyDimensions({
     heightCm,
@@ -209,47 +212,6 @@ export default function Wrestler({
     0,
   ];
 
-  const armOutwardFactor = 0.52;
-
-  const leftElbow: Point3D = [
-    leftShoulder[0] -
-      dimensions.upperArmLength * armOutwardFactor,
-    leftShoulder[1] -
-      dimensions.upperArmLength * 0.85,
-    0.02,
-  ];
-
-  const rightElbow: Point3D = [
-    rightShoulder[0] +
-      dimensions.upperArmLength * armOutwardFactor,
-    rightShoulder[1] -
-      dimensions.upperArmLength * 0.85,
-    0.02,
-  ];
-
-  const leftWrist: Point3D = [
-    leftElbow[0] - dimensions.forearmLength * 0.12,
-    leftElbow[1] - dimensions.forearmLength,
-    0.04,
-  ];
-
-  const rightWrist: Point3D = [
-    rightElbow[0] + dimensions.forearmLength * 0.12,
-    rightElbow[1] - dimensions.forearmLength,
-    0.04,
-  ];
-
-  const leftHand: Point3D = [
-    leftWrist[0],
-    leftWrist[1] - dimensions.handLength,
-    0.06,
-  ];
-
-  const rightHand: Point3D = [
-    rightWrist[0],
-    rightWrist[1] - dimensions.handLength,
-    0.06,
-  ];
 
   const leftHip: Point3D = [
     -hipHalfWidth,
@@ -405,116 +367,46 @@ export default function Wrestler({
         />
       </mesh>
 
-      <Link
-        start={upperSpine}
-        end={leftShoulder}
-        radius={armRadius * 1.08}
-      />
-
-      <Link
-        start={leftShoulder}
-        end={leftElbow}
-        radius={armRadius}
-      />
-
-      <Link
-        start={leftElbow}
-        end={leftWrist}
-        radius={forearmRadius}
-      />
-
-      <Link
-        start={leftWrist}
-        end={leftHand}
-        radius={forearmRadius * 0.82}
-      />
-
-      <Joint
-        name="leftShoulder"
+      <DraggableArm
+        role={role}
+        jointEditEnabled={jointEditEnabled}
+        side="left"
+        shoulder={leftShoulder}
+        upperArmLength={
+          dimensions.upperArmLength
+        }
+        forearmLength={
+          dimensions.forearmLength
+        }
+        handLength={
+          dimensions.handLength
+        }
+        upperArmRadius={armRadius}
+        forearmRadius={forearmRadius}
+        color={color}
         selectedJoint={selectedJoint}
         onSelect={selectJoint}
-        position={leftShoulder}
-        radius={armRadius * 1.28}
       />
 
-      <Joint
-        name="leftElbow"
+      <DraggableArm
+        role={role}
+        jointEditEnabled={jointEditEnabled}
+        side="right"
+        shoulder={rightShoulder}
+        upperArmLength={
+          dimensions.upperArmLength
+        }
+        forearmLength={
+          dimensions.forearmLength
+        }
+        handLength={
+          dimensions.handLength
+        }
+        upperArmRadius={armRadius}
+        forearmRadius={forearmRadius}
+        color={color}
         selectedJoint={selectedJoint}
         onSelect={selectJoint}
-        position={leftElbow}
-        radius={armRadius * 1.05}
-      />
-
-      <Joint
-        name="leftWrist"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={leftWrist}
-        radius={forearmRadius}
-      />
-
-      <Joint
-        name="leftHand"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={leftHand}
-        radius={forearmRadius * 1.2}
-      />
-
-      <Link
-        start={upperSpine}
-        end={rightShoulder}
-        radius={armRadius * 1.08}
-      />
-
-      <Link
-        start={rightShoulder}
-        end={rightElbow}
-        radius={armRadius}
-      />
-
-      <Link
-        start={rightElbow}
-        end={rightWrist}
-        radius={forearmRadius}
-      />
-
-      <Link
-        start={rightWrist}
-        end={rightHand}
-        radius={forearmRadius * 0.82}
-      />
-
-      <Joint
-        name="rightShoulder"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={rightShoulder}
-        radius={armRadius * 1.28}
-      />
-
-      <Joint
-        name="rightElbow"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={rightElbow}
-        radius={armRadius * 1.05}
-      />
-
-      <Joint
-        name="rightWrist"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={rightWrist}
-        radius={forearmRadius}
-      />
-
-      <Joint
-        name="rightHand"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={rightHand}
-        radius={forearmRadius * 1.2}
       />
 
       <Link

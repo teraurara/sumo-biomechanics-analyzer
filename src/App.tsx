@@ -185,6 +185,20 @@ function Ground() {
 }
 
 export default function App() {
+  const { operationMode } = useControls(
+    "操作",
+    {
+      operationMode: {
+        value: "camera",
+        options: {
+          "視点操作": "camera",
+          "関節操作": "joint",
+        },
+        label: "操作モード",
+      },
+    },
+  );
+
   const {
     subjectHeightCm,
     subjectWeightKg,
@@ -260,6 +274,7 @@ export default function App() {
 
       <Wrestler
         role="subject"
+        jointEditEnabled={operationMode === "joint"}
         position={[-0.85, DOHYO_HEIGHT / 2, 0]}
         rotation={[0, Math.PI / 2, 0]}
         heightCm={subjectHeightCm}
@@ -269,6 +284,7 @@ export default function App() {
 
       <Wrestler
         role="object"
+        jointEditEnabled={false}
         position={[0.85, DOHYO_HEIGHT / 2, 0]}
         rotation={[0, -Math.PI / 2, 0]}
         heightCm={objectHeightCm}
@@ -276,7 +292,10 @@ export default function App() {
         color="#d9e8ff"
       />
 
-      <OrbitControls makeDefault />
+      <OrbitControls
+        makeDefault
+        enabled={operationMode === "camera"}
+      />
     </Canvas>
   );
 }
