@@ -390,7 +390,9 @@ export default function DraggableArm({
     setDragging(true);
 
     document.body.style.cursor =
-      "grabbing";
+      event.nativeEvent.shiftKey
+        ? "ns-resize"
+        : "grabbing";
 
     const target =
       event.target as Element;
@@ -414,6 +416,23 @@ export default function DraggableArm({
       event.nativeEvent.movementY;
 
     const movementScale = 0.0045;
+
+    const depthEditEnabled =
+      event.nativeEvent.shiftKey;
+
+    if (depthEditEnabled) {
+      onWristTargetChange([
+        wristTarget[0] +
+          movementX *
+            movementScale,
+        wristTarget[1],
+        wristTarget[2] -
+          movementY *
+            movementScale,
+      ]);
+
+      return;
+    }
 
     onWristTargetChange([
       wristTarget[0] +
