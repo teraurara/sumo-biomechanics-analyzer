@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
-import DraggableArm from "./DraggableArm";
+import ArticulatedArm from "./ArticulatedArm";
 import {
   createDefaultWrestlerPose,
-  type Point3D as PosePoint3D,
+  type ArmPose,
   type WrestlerPose,
 } from "../models/wrestlerPose";
 import { getJointDefinition } from "../models/jointLimits";
@@ -38,6 +38,7 @@ interface WrestlerProps {
   color?: string;
   role?: "subject" | "object";
   jointEditEnabled?: boolean;
+  rotationAxis?: "x" | "y" | "z";
 }
 
 function Link({
@@ -135,6 +136,7 @@ export default function Wrestler({
   color = "#ffffff",
   role = "object",
   jointEditEnabled = false,
+  rotationAxis = "z",
 }: WrestlerProps) {
   const dimensions = createBodyDimensions({
     heightCm,
@@ -278,28 +280,6 @@ export default function Wrestler({
   const initialPose = useMemo(
     () =>
       createDefaultWrestlerPose({
-        leftWristTarget: [
-          leftShoulder[0] -
-            dimensions.upperArmLength *
-              0.62,
-          leftShoulder[1] -
-            dimensions.upperArmLength *
-              0.72 -
-            dimensions.forearmLength *
-              0.82,
-          leftShoulder[2] + 0.04,
-        ],
-        rightWristTarget: [
-          rightShoulder[0] +
-            dimensions.upperArmLength *
-              0.62,
-          rightShoulder[1] -
-            dimensions.upperArmLength *
-              0.72 -
-            dimensions.forearmLength *
-              0.82,
-          rightShoulder[2] + 0.04,
-        ],
         leftFootTarget: [
           leftAnkle[0],
           0,
@@ -312,16 +292,8 @@ export default function Wrestler({
         ],
       }),
     [
-      leftShoulder[0],
-      leftShoulder[1],
-      leftShoulder[2],
-      rightShoulder[0],
-      rightShoulder[1],
-      rightShoulder[2],
       leftAnkle[0],
       rightAnkle[0],
-      dimensions.upperArmLength,
-      dimensions.forearmLength,
       dimensions.footLength,
     ],
   );
@@ -338,27 +310,21 @@ export default function Wrestler({
     weightKg,
   ]);
 
-  const updateWristTarget = (
+  const updateArmPose = (
     side: "left" | "right",
-    target: PosePoint3D,
+    armPose: ArmPose,
   ) => {
     setPose((currentPose) => {
       if (side === "left") {
         return {
           ...currentPose,
-          leftArm: {
-            ...currentPose.leftArm,
-            wristTarget: [...target],
-          },
+          leftArm: armPose,
         };
       }
 
       return {
         ...currentPose,
-        rightArm: {
-          ...currentPose.rightArm,
-          wristTarget: [...target],
-        },
+        rightArm: armPose,
       };
     });
   };
@@ -461,9 +427,8 @@ export default function Wrestler({
         />
       </mesh>
 
-      <DraggableArm
+      <ArticulatedArm
         role={role}
-        jointEditEnabled={jointEditEnabled}
         side="left"
         shoulder={leftShoulder}
         upperArmLength={
@@ -479,21 +444,22 @@ export default function Wrestler({
         forearmRadius={forearmRadius}
         color={color}
         selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        wristTarget={
-          pose.leftArm.wristTarget
+        jointEditEnabled={
+          jointEditEnabled
         }
-        onWristTargetChange={(target) =>
-          updateWristTarget(
+        rotationAxis={rotationAxis}
+        pose={pose.leftArm}
+        onSelect={selectJoint}
+        onPoseChange={(armPose) =>
+          updateArmPose(
             "left",
-            target,
+            armPose,
           )
         }
       />
 
-      <DraggableArm
+      <ArticulatedArm
         role={role}
-        jointEditEnabled={jointEditEnabled}
         side="right"
         shoulder={rightShoulder}
         upperArmLength={
@@ -509,14 +475,16 @@ export default function Wrestler({
         forearmRadius={forearmRadius}
         color={color}
         selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        wristTarget={
-          pose.rightArm.wristTarget
+        jointEditEnabled={
+          jointEditEnabled
         }
-        onWristTargetChange={(target) =>
-          updateWristTarget(
+        rotationAxis={rotationAxis}
+        pose={pose.rightArm}
+        onSelect={selectJoint}
+        onPoseChange={(armPose) =>
+          updateArmPose(
             "right",
-            target,
+            armPose,
           )
         }
       />
