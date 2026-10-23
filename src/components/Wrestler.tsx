@@ -1,6 +1,11 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import DraggableArm from "./DraggableArm";
+import {
+  createDefaultWrestlerPose,
+  type Point3D as PosePoint3D,
+  type WrestlerPose,
+} from "../models/wrestlerPose";
 import { getJointDefinition } from "../models/jointLimits";
 import {
   createBodyDimensions,
@@ -269,6 +274,95 @@ export default function Wrestler({
   const torsoRadius =
     0.125 * heightScale * thickness;
 
+
+  const initialPose = useMemo(
+    () =>
+      createDefaultWrestlerPose({
+        leftWristTarget: [
+          leftShoulder[0] -
+            dimensions.upperArmLength *
+              0.62,
+          leftShoulder[1] -
+            dimensions.upperArmLength *
+              0.72 -
+            dimensions.forearmLength *
+              0.82,
+          leftShoulder[2] + 0.04,
+        ],
+        rightWristTarget: [
+          rightShoulder[0] +
+            dimensions.upperArmLength *
+              0.62,
+          rightShoulder[1] -
+            dimensions.upperArmLength *
+              0.72 -
+            dimensions.forearmLength *
+              0.82,
+          rightShoulder[2] + 0.04,
+        ],
+        leftFootTarget: [
+          leftAnkle[0],
+          0,
+          dimensions.footLength * 0.24,
+        ],
+        rightFootTarget: [
+          rightAnkle[0],
+          0,
+          dimensions.footLength * 0.24,
+        ],
+      }),
+    [
+      leftShoulder[0],
+      leftShoulder[1],
+      leftShoulder[2],
+      rightShoulder[0],
+      rightShoulder[1],
+      rightShoulder[2],
+      leftAnkle[0],
+      rightAnkle[0],
+      dimensions.upperArmLength,
+      dimensions.forearmLength,
+      dimensions.footLength,
+    ],
+  );
+
+  const [pose, setPose] =
+    useState<WrestlerPose>(
+      initialPose,
+    );
+
+  useEffect(() => {
+    setPose(initialPose);
+  }, [
+    heightCm,
+    weightKg,
+  ]);
+
+  const updateWristTarget = (
+    side: "left" | "right",
+    target: PosePoint3D,
+  ) => {
+    setPose((currentPose) => {
+      if (side === "left") {
+        return {
+          ...currentPose,
+          leftArm: {
+            ...currentPose.leftArm,
+            wristTarget: [...target],
+          },
+        };
+      }
+
+      return {
+        ...currentPose,
+        rightArm: {
+          ...currentPose.rightArm,
+          wristTarget: [...target],
+        },
+      };
+    });
+  };
+
   return (
     <group
       position={position}
@@ -386,6 +480,15 @@ export default function Wrestler({
         color={color}
         selectedJoint={selectedJoint}
         onSelect={selectJoint}
+        wristTarget={
+          pose.leftArm.wristTarget
+        }
+        onWristTargetChange={(target) =>
+          updateWristTarget(
+            "left",
+            target,
+          )
+        }
       />
 
       <DraggableArm
@@ -407,6 +510,15 @@ export default function Wrestler({
         color={color}
         selectedJoint={selectedJoint}
         onSelect={selectJoint}
+        wristTarget={
+          pose.rightArm.wristTarget
+        }
+        onWristTargetChange={(target) =>
+          updateWristTarget(
+            "right",
+            target,
+          )
+        }
       />
 
       <Link

@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -23,6 +22,10 @@ interface DraggableArmProps {
   color: string;
   selectedJoint: string | null;
   onSelect: (jointName: string) => void;
+  wristTarget: Point3D;
+  onWristTargetChange: (
+    target: Point3D,
+  ) => void;
 }
 
 interface LinkProps {
@@ -314,10 +317,9 @@ export default function DraggableArm({
   color,
   selectedJoint,
   onSelect,
+  wristTarget,
+  onWristTargetChange,
 }: DraggableArmProps) {
-  const sideSign =
-    side === "left" ? -1 : 1;
-
   const shoulderName =
     `${side}Shoulder`;
 
@@ -330,41 +332,8 @@ export default function DraggableArm({
   const handName =
     `${side}Hand`;
 
-  const initialWrist =
-    useMemo<Point3D>(
-      () => [
-        shoulder[0] +
-          sideSign *
-            upperArmLength *
-            0.62,
-        shoulder[1] -
-          upperArmLength *
-            0.72 -
-          forearmLength *
-            0.82,
-        shoulder[2] + 0.04,
-      ],
-      [
-        shoulder[0],
-        shoulder[1],
-        shoulder[2],
-        sideSign,
-        upperArmLength,
-        forearmLength,
-      ],
-    );
-
-  const [wristTarget, setWristTarget] =
-    useState<Point3D>(
-      initialWrist,
-    );
-
   const [dragging, setDragging] =
     useState(false);
-
-  useEffect(() => {
-    setWristTarget(initialWrist);
-  }, [initialWrist]);
 
   const constrainedWrist = useMemo(
     () =>
@@ -446,17 +415,15 @@ export default function DraggableArm({
 
     const movementScale = 0.0045;
 
-    setWristTarget(
-      (currentTarget) => [
-        currentTarget[0] +
-          movementX *
-            movementScale,
-        currentTarget[1] -
-          movementY *
-            movementScale,
-        currentTarget[2],
-      ],
-    );
+    onWristTargetChange([
+      wristTarget[0] +
+        movementX *
+          movementScale,
+      wristTarget[1] -
+        movementY *
+          movementScale,
+      wristTarget[2],
+    ]);
   };
 
   const handlePointerUp = (
