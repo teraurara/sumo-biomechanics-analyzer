@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import ArticulatedArm from "./ArticulatedArm";
+import ArticulatedLeg from "./ArticulatedLeg";
 import {
   createDefaultWrestlerPose,
   type ArmPose,
+  type LegPose,
   type WrestlerPose,
 } from "../models/wrestlerPose";
 import { getJointDefinition } from "../models/jointLimits";
@@ -232,18 +234,6 @@ export default function Wrestler({
     0,
   ];
 
-  const leftKnee: Point3D = [
-    -hipHalfWidth * 1.12,
-    kneeY,
-    0,
-  ];
-
-  const rightKnee: Point3D = [
-    hipHalfWidth * 1.12,
-    kneeY,
-    0,
-  ];
-
   const leftAnkle: Point3D = [
     -hipHalfWidth * 1.18,
     ankleY,
@@ -325,6 +315,25 @@ export default function Wrestler({
       return {
         ...currentPose,
         rightArm: armPose,
+      };
+    });
+  };
+
+  const updateLegPose = (
+    side: "left" | "right",
+    legPose: LegPose,
+  ) => {
+    setPose((currentPose) => {
+      if (side === "left") {
+        return {
+          ...currentPose,
+          leftLeg: legPose,
+        };
+      }
+
+      return {
+        ...currentPose,
+        rightLeg: legPose,
       };
     });
   };
@@ -489,121 +498,79 @@ export default function Wrestler({
         }
       />
 
-      <Link
-        start={leftHip}
-        end={leftKnee}
-        radius={thighRadius}
-      />
-
-      <Link
-        start={leftKnee}
-        end={leftAnkle}
-        radius={lowerLegRadius}
-      />
-
-      <Joint
-        name="leftHip"
+      <ArticulatedLeg
+        role={role}
+        side="left"
+        hip={leftHip}
+        thighLength={
+          dimensions.thighLength
+        }
+        lowerLegLength={
+          dimensions.lowerLegLength
+        }
+        footLength={
+          dimensions.footLength
+        }
+        footWidth={
+          dimensions.footWidth
+        }
+        footHeight={footHeight}
+        thighRadius={thighRadius}
+        lowerLegRadius={
+          lowerLegRadius
+        }
+        color={color}
         selectedJoint={selectedJoint}
+        jointEditEnabled={
+          jointEditEnabled
+        }
+        rotationAxis={rotationAxis}
+        pose={pose.leftLeg}
         onSelect={selectJoint}
-        position={leftHip}
-        radius={thighRadius * 1.12}
+        onPoseChange={(legPose) =>
+          updateLegPose(
+            "left",
+            legPose,
+          )
+        }
       />
 
-      <Joint
-        name="leftKnee"
+      <ArticulatedLeg
+        role={role}
+        side="right"
+        hip={rightHip}
+        thighLength={
+          dimensions.thighLength
+        }
+        lowerLegLength={
+          dimensions.lowerLegLength
+        }
+        footLength={
+          dimensions.footLength
+        }
+        footWidth={
+          dimensions.footWidth
+        }
+        footHeight={footHeight}
+        thighRadius={thighRadius}
+        lowerLegRadius={
+          lowerLegRadius
+        }
+        color={color}
         selectedJoint={selectedJoint}
+        jointEditEnabled={
+          jointEditEnabled
+        }
+        rotationAxis={rotationAxis}
+        pose={pose.rightLeg}
         onSelect={selectJoint}
-        position={leftKnee}
-        radius={thighRadius * 0.92}
+        onPoseChange={(legPose) =>
+          updateLegPose(
+            "right",
+            legPose,
+          )
+        }
       />
-
-      <Joint
-        name="leftAnkle"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={leftAnkle}
-        radius={lowerLegRadius * 0.88}
-      />
-
-      <Link
-        start={rightHip}
-        end={rightKnee}
-        radius={thighRadius}
-      />
-
-      <Link
-        start={rightKnee}
-        end={rightAnkle}
-        radius={lowerLegRadius}
-      />
-
-      <Joint
-        name="rightHip"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={rightHip}
-        radius={thighRadius * 1.12}
-      />
-
-      <Joint
-        name="rightKnee"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={rightKnee}
-        radius={thighRadius * 0.92}
-      />
-
-      <Joint
-        name="rightAnkle"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={rightAnkle}
-        radius={lowerLegRadius * 0.88}
-      />
-
-      <mesh
-        position={[
-          leftAnkle[0],
-          footHeight / 2,
-          dimensions.footLength * 0.24,
-        ]}
-        castShadow
-        receiveShadow
-      >
-        <boxGeometry
-          args={[
-            dimensions.footWidth,
-            footHeight,
-            dimensions.footLength,
-          ]}
-        />
-        <meshStandardMaterial
-          color={color}
-          roughness={0.75}
-        />
-      </mesh>
-
-      <mesh
-        position={[
-          rightAnkle[0],
-          footHeight / 2,
-          dimensions.footLength * 0.24,
-        ]}
-        castShadow
-        receiveShadow
-      >
-        <boxGeometry
-          args={[
-            dimensions.footWidth,
-            footHeight,
-            dimensions.footLength,
-          ]}
-        />
-        <meshStandardMaterial
-          color={color}
-          roughness={0.75}
-        />
-      </mesh>
     </group>
   );
 }
