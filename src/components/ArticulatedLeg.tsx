@@ -36,6 +36,7 @@ interface ArticulatedLegProps {
   color: string;
   selectedJoint: string | null;
   jointEditEnabled: boolean;
+  grounded: boolean;
   pose: LegPose;
   onSelect: (
     jointName: string,
@@ -128,6 +129,7 @@ export default function ArticulatedLeg({
   color,
   selectedJoint,
   jointEditEnabled,
+  grounded,
   pose,
   onSelect,
   onPoseChange,
@@ -167,6 +169,7 @@ export default function ArticulatedLeg({
   const editable =
     role === "subject" &&
     jointEditEnabled &&
+    !grounded &&
     (
       selectedIsHip ||
       selectedIsKnee ||
@@ -175,10 +178,15 @@ export default function ArticulatedLeg({
 
   const atLimit = false;
 
+  const groundedColor =
+    "#36c6b0";
+
   const movingColor =
-    atLimit
-      ? "#ff3030"
-      : "#ffd84d";
+    grounded
+      ? groundedColor
+      : atLimit
+        ? "#ff3030"
+        : "#ffd84d";
 
   const thighColor =
     selectedIsHip
@@ -192,11 +200,13 @@ export default function ArticulatedLeg({
       : color;
 
   const footColor =
-    selectedIsHip ||
-    selectedIsKnee ||
-    selectedIsAnkle
-      ? movingColor
-      : color;
+    grounded
+      ? groundedColor
+      : selectedIsHip ||
+          selectedIsKnee ||
+          selectedIsAnkle
+        ? movingColor
+        : color;
 
   const kneeAxisColor =
     selectedIsKnee

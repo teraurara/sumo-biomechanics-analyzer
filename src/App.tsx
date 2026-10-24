@@ -205,6 +205,8 @@ export default function App() {
   const {
     subjectHeightCm,
     subjectWeightKg,
+    leftFootGrounded,
+    rightFootGrounded,
   } = useControls(
     "主体力士",
     {
@@ -221,6 +223,16 @@ export default function App() {
         max: 300,
         step: 1,
         label: "体重 kg",
+      },
+
+      leftFootGrounded: {
+        value: true,
+        label: "左足を接地固定",
+      },
+
+      rightFootGrounded: {
+        value: true,
+        label: "右足を接地固定",
       },
     },
   );
@@ -282,6 +294,12 @@ export default function App() {
         rotation={[0, Math.PI / 2, 0]}
         heightCm={subjectHeightCm}
         weightKg={subjectWeightKg}
+        leftFootGrounded={
+          leftFootGrounded
+        }
+        rightFootGrounded={
+          rightFootGrounded
+        }
         color="#ffffff"
       />
 
@@ -292,6 +310,8 @@ export default function App() {
         rotation={[0, -Math.PI / 2, 0]}
         heightCm={objectHeightCm}
         weightKg={objectWeightKg}
+        leftFootGrounded={true}
+        rightFootGrounded={true}
         color="#d9e8ff"
       />
 

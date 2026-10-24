@@ -26,6 +26,8 @@ interface WrestlerProps {
   color?: string;
   role?: "subject" | "object";
   jointEditEnabled?: boolean;
+  leftFootGrounded?: boolean;
+  rightFootGrounded?: boolean;
 }
 
 export default function Wrestler({
@@ -36,6 +38,8 @@ export default function Wrestler({
   color = "#ffffff",
   role = "object",
   jointEditEnabled = false,
+  leftFootGrounded = true,
+  rightFootGrounded = true,
 }: WrestlerProps) {
   const dimensions = createBodyDimensions({
     heightCm,
@@ -524,6 +528,9 @@ export default function Wrestler({
         jointEditEnabled={
           jointEditEnabled
         }
+        grounded={
+          leftFootGrounded
+        }
         pose={pose.leftLeg}
         onSelect={selectJoint}
         onPoseChange={(legPose) =>
@@ -559,6 +566,9 @@ export default function Wrestler({
         selectedJoint={selectedJoint}
         jointEditEnabled={
           jointEditEnabled
+        }
+        grounded={
+          rightFootGrounded
         }
         pose={pose.rightLeg}
         onSelect={selectJoint}
