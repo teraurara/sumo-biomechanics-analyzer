@@ -72,7 +72,7 @@ export const JOINT_DEFINITIONS: Record<
 > = {
   lowerSpine: {
     id: "lowerSpine",
-    label: "腰椎",
+    label: "体幹基部（腰仙関節）",
     type: "spine",
     limits: createSpineLimits(),
     primaryAxis: "x",
@@ -81,7 +81,7 @@ export const JOINT_DEFINITIONS: Record<
 
   upperSpine: {
     id: "upperSpine",
-    label: "胸椎",
+    label: "上部体幹（胸椎）",
     type: "spine",
     limits: createSpineLimits(),
     primaryAxis: "x",

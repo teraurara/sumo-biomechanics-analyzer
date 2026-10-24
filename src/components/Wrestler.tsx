@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import * as THREE from "three";
 import ArticulatedArm from "./ArticulatedArm";
 import ArticulatedLeg from "./ArticulatedLeg";
 import SpineControl from "./SpineControl";
@@ -19,13 +18,6 @@ import {
 
 type Point3D = [number, number, number];
 
-interface LinkProps {
-  start: Point3D;
-  end: Point3D;
-  radius: number;
-  color?: string;
-}
-
 interface WrestlerProps {
   position?: Point3D;
   rotation?: Point3D;
@@ -34,53 +26,6 @@ interface WrestlerProps {
   color?: string;
   role?: "subject" | "object";
   jointEditEnabled?: boolean;
-}
-
-function Link({
-  start,
-  end,
-  radius,
-  color = "#f2f2f2",
-}: LinkProps) {
-  const startVector = new THREE.Vector3(...start);
-  const endVector = new THREE.Vector3(...end);
-
-  const midpoint = startVector
-    .clone()
-    .add(endVector)
-    .multiplyScalar(0.5);
-
-  const direction = endVector
-    .clone()
-    .sub(startVector);
-
-  const length = direction.length();
-
-  if (length <= 0.0001) {
-    return null;
-  }
-
-  const quaternion = new THREE.Quaternion().setFromUnitVectors(
-    new THREE.Vector3(0, 1, 0),
-    direction.clone().normalize(),
-  );
-
-  return (
-    <mesh
-      position={[midpoint.x, midpoint.y, midpoint.z]}
-      quaternion={quaternion}
-      castShadow
-      receiveShadow
-    >
-      <cylinderGeometry
-        args={[radius, radius, length, 20]}
-      />
-      <meshStandardMaterial
-        color={color}
-        roughness={0.7}
-      />
-    </mesh>
-  );
 }
 
 export default function Wrestler({
@@ -161,18 +106,6 @@ export default function Wrestler({
   const shoulderHalfWidth = dimensions.shoulderWidth / 2;
   const hipHalfWidth = dimensions.hipWidth / 2;
 
-  const leftShoulder: Point3D = [
-    -shoulderHalfWidth,
-    upperSpine[1],
-    0,
-  ];
-
-  const rightShoulder: Point3D = [
-    shoulderHalfWidth,
-    upperSpine[1],
-    0,
-  ];
-
 
   const leftHip: Point3D = [
     -hipHalfWidth,
@@ -213,6 +146,23 @@ export default function Wrestler({
   const torsoRadius =
     0.125 * heightScale * thickness;
 
+
+  const lowerSpineSelected =
+    selectedJoint === "lowerSpine";
+
+  const upperSpineSelected =
+    selectedJoint === "upperSpine";
+
+  const lowerBodyChainColor =
+    lowerSpineSelected
+      ? "#ffd84d"
+      : color;
+
+  const upperBodyChainColor =
+    lowerSpineSelected ||
+    upperSpineSelected
+      ? "#ffd84d"
+      : color;
 
   const initialPose = useMemo(
     () =>
@@ -335,20 +285,6 @@ export default function Wrestler({
         masses,
       }}
     >
-      <Link
-        start={neck}
-        end={[
-          0,
-          neck[1] + dimensions.neckLength,
-          0,
-        ]}
-        radius={
-          0.07 *
-          heightScale *
-          thickness
-        }
-      />
-
       <group position={pelvis}>
         <SpineControl
           name="lowerSpine"
@@ -357,7 +293,7 @@ export default function Wrestler({
             pelvis[1]
           }
           radius={torsoRadius * 0.86}
-          color={color}
+          color={lowerBodyChainColor}
           selectedJoint={selectedJoint}
           jointEditEnabled={
             jointEditEnabled
@@ -383,7 +319,7 @@ export default function Wrestler({
               lowerSpine[1]
             }
             radius={torsoRadius}
-            color={color}
+            color={upperBodyChainColor}
             selectedJoint={
               selectedJoint
             }
@@ -432,6 +368,74 @@ export default function Wrestler({
               />
             </mesh>
 
+      <ArticulatedArm
+        role={role}
+        side="left"
+        shoulder={[
+          -shoulderHalfWidth,
+          0,
+          0,
+        ]}
+        upperArmLength={
+          dimensions.upperArmLength
+        }
+        forearmLength={
+          dimensions.forearmLength
+        }
+        handLength={
+          dimensions.handLength
+        }
+        upperArmRadius={armRadius}
+        forearmRadius={forearmRadius}
+        color={upperBodyChainColor}
+        selectedJoint={selectedJoint}
+        jointEditEnabled={
+          jointEditEnabled
+        }
+        pose={pose.leftArm}
+        onSelect={selectJoint}
+        onPoseChange={(armPose) =>
+          updateArmPose(
+            "left",
+            armPose,
+          )
+        }
+      />
+
+      <ArticulatedArm
+        role={role}
+        side="right"
+        shoulder={[
+          shoulderHalfWidth,
+          0,
+          0,
+        ]}
+        upperArmLength={
+          dimensions.upperArmLength
+        }
+        forearmLength={
+          dimensions.forearmLength
+        }
+        handLength={
+          dimensions.handLength
+        }
+        upperArmRadius={armRadius}
+        forearmRadius={forearmRadius}
+        color={upperBodyChainColor}
+        selectedJoint={selectedJoint}
+        jointEditEnabled={
+          jointEditEnabled
+        }
+        pose={pose.rightArm}
+        onSelect={selectJoint}
+        onPoseChange={(armPose) =>
+          updateArmPose(
+            "right",
+            armPose,
+          )
+        }
+      />
+
             <group
               position={[
                 0,
@@ -453,7 +457,7 @@ export default function Wrestler({
                   dimensions.headRadius *
                   thickness
                 }
-                color={color}
+                color={upperBodyChainColor}
                 selectedJoint={
                   selectedJoint
                 }
@@ -492,65 +496,7 @@ export default function Wrestler({
         />
       </mesh>
 
-      <ArticulatedArm
-        role={role}
-        side="left"
-        shoulder={leftShoulder}
-        upperArmLength={
-          dimensions.upperArmLength
-        }
-        forearmLength={
-          dimensions.forearmLength
-        }
-        handLength={
-          dimensions.handLength
-        }
-        upperArmRadius={armRadius}
-        forearmRadius={forearmRadius}
-        color={color}
-        selectedJoint={selectedJoint}
-        jointEditEnabled={
-          jointEditEnabled
-        }
-        pose={pose.leftArm}
-        onSelect={selectJoint}
-        onPoseChange={(armPose) =>
-          updateArmPose(
-            "left",
-            armPose,
-          )
-        }
-      />
 
-      <ArticulatedArm
-        role={role}
-        side="right"
-        shoulder={rightShoulder}
-        upperArmLength={
-          dimensions.upperArmLength
-        }
-        forearmLength={
-          dimensions.forearmLength
-        }
-        handLength={
-          dimensions.handLength
-        }
-        upperArmRadius={armRadius}
-        forearmRadius={forearmRadius}
-        color={color}
-        selectedJoint={selectedJoint}
-        jointEditEnabled={
-          jointEditEnabled
-        }
-        pose={pose.rightArm}
-        onSelect={selectJoint}
-        onPoseChange={(armPose) =>
-          updateArmPose(
-            "right",
-            armPose,
-          )
-        }
-      />
 
       <ArticulatedLeg
         role={role}
