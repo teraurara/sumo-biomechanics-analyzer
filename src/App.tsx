@@ -252,7 +252,9 @@ export default function App() {
     pelvisLateralOffset,
     lowerSpineSideBend,
     upperSpineSideBend,    leftFootGrounded,
-    rightFootGrounded,
+    rightFootGrounded,    pelvisForwardTilt,
+    pelvisSideTilt,
+    pelvisTwist,
   } = useControls(
     "姿勢調整",
     {
@@ -280,6 +282,30 @@ export default function App() {
         max: 0.45,
         step: 0.01,
         label: "骨盤 左右 m",
+      },
+
+      pelvisForwardTilt: {
+        value: 0,
+        min: -90,
+        max: 90,
+        step: 1,
+        label: "骨盤 前後傾 deg",
+      },
+
+      pelvisSideTilt: {
+        value: 0,
+        min: -90,
+        max: 90,
+        step: 1,
+        label: "骨盤 左右傾斜 deg",
+      },
+
+      pelvisTwist: {
+        value: 0,
+        min: -180,
+        max: 180,
+        step: 1,
+        label: "骨盤 回旋 deg",
       },
 
       lowerSpineSideBend: {
@@ -352,6 +378,15 @@ export default function App() {
         }
         upperSpineSideBend={
           upperSpineSideBend
+        }
+        pelvisForwardTilt={
+          pelvisForwardTilt
+        }
+        pelvisSideTilt={
+          pelvisSideTilt
+        }
+        pelvisTwist={
+          pelvisTwist
         }
         color="#ffffff"
       />
