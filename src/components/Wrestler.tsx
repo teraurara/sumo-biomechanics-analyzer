@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import ArticulatedArm from "./ArticulatedArm";
 import GroundedLeg from "./GroundedLeg";
+import ArticulatedLeg from "./ArticulatedLeg";
 import SpineControl from "./SpineControl";
 import NeckControl from "./NeckControl";
 import {
   createDefaultWrestlerPose,
   type ArmPose,
+  type LegPose,
   type Rotation3D,
   type WrestlerPose,
 } from "../models/wrestlerPose";
@@ -25,6 +27,8 @@ interface WrestlerProps {
   color?: string;
   role?: "subject" | "object";
   jointEditEnabled?: boolean;
+  leftFootGrounded?: boolean;
+  rightFootGrounded?: boolean;
   pelvisHeightOffset?: number;
   pelvisLateralOffset?: number;
   lowerSpineSideBend?: number;
@@ -39,6 +43,8 @@ export default function Wrestler({
   color = "#ffffff",
   role = "object",
   jointEditEnabled = false,
+  leftFootGrounded = true,
+  rightFootGrounded = true,
   pelvisHeightOffset = 0,
   pelvisLateralOffset = 0,
   lowerSpineSideBend = 0,
@@ -171,11 +177,200 @@ export default function Wrestler({
       ? "#ffd84d"
       : color;
 
-  const pelvisOffset: Point3D = [
+  const requestedPelvisOffset: Point3D = [
     pelvisLateralOffset,
     pelvisHeightOffset,
     0,
   ];
+
+  const leftFootAnchor: Point3D = [
+    leftAnkle[0],
+    0,
+    0,
+  ];
+
+  const rightFootAnchor: Point3D = [
+    rightAnkle[0],
+    0,
+    0,
+  ];
+
+  const ankleTargetY =
+    footHeight +
+    lowerLegRadius * 0.55;
+
+  const maximumLegReach =
+    dimensions.thighLength +
+    dimensions.lowerLegLength -
+    0.005;
+
+  const minimumLegReach =
+    Math.abs(
+      dimensions.thighLength -
+      dimensions.lowerLegLength,
+    ) + 0.005;
+
+  const isLegReachable = (
+    hip: Point3D,
+    footAnchor: Point3D,
+  ) => {
+    const dx =
+      footAnchor[0] -
+      hip[0];
+
+    const dy =
+      (
+        footAnchor[1] +
+        ankleTargetY
+      ) -
+      hip[1];
+
+    const dz =
+      footAnchor[2] -
+      hip[2];
+
+    const distance =
+      Math.sqrt(
+        dx * dx +
+        dy * dy +
+        dz * dz,
+      );
+
+    return (
+      distance >=
+        minimumLegReach &&
+      distance <=
+        maximumLegReach
+    );
+  };
+
+  const isOffsetReachable = (
+    offset: Point3D,
+  ) => {
+    const candidateLeftHip: Point3D = [
+      leftHip[0] + offset[0],
+      leftHip[1] + offset[1],
+      leftHip[2] + offset[2],
+    ];
+
+    const candidateRightHip: Point3D = [
+      rightHip[0] + offset[0],
+      rightHip[1] + offset[1],
+      rightHip[2] + offset[2],
+    ];
+
+    const leftReachable =
+      !leftFootGrounded ||
+      isLegReachable(
+        candidateLeftHip,
+        leftFootAnchor,
+      );
+
+    const rightReachable =
+      !rightFootGrounded ||
+      isLegReachable(
+        candidateRightHip,
+        rightFootAnchor,
+      );
+
+    return (
+      leftReachable &&
+      rightReachable
+    );
+  };
+
+  /*
+   * 要求された骨盤移動が脚の到達限界を超える場合、
+   * 基準位置から要求位置までの線上で、
+   * 接地中の全脚が届く最大位置を二分探索する。
+   */
+  const pelvisOffset =
+    useMemo<Point3D>(() => {
+      if (
+        !leftFootGrounded &&
+        !rightFootGrounded
+      ) {
+        return [
+          ...requestedPelvisOffset,
+        ];
+      }
+
+      if (
+        isOffsetReachable(
+          requestedPelvisOffset,
+        )
+      ) {
+        return [
+          ...requestedPelvisOffset,
+        ];
+      }
+
+      let minimumScale = 0;
+      let maximumScale = 1;
+
+      for (
+        let index = 0;
+        index < 28;
+        index += 1
+      ) {
+        const middleScale =
+          (
+            minimumScale +
+            maximumScale
+          ) / 2;
+
+        const candidate: Point3D = [
+          requestedPelvisOffset[0] *
+            middleScale,
+          requestedPelvisOffset[1] *
+            middleScale,
+          requestedPelvisOffset[2] *
+            middleScale,
+        ];
+
+        if (
+          isOffsetReachable(
+            candidate,
+          )
+        ) {
+          minimumScale =
+            middleScale;
+        } else {
+          maximumScale =
+            middleScale;
+        }
+      }
+
+      return [
+        requestedPelvisOffset[0] *
+          minimumScale,
+        requestedPelvisOffset[1] *
+          minimumScale,
+        requestedPelvisOffset[2] *
+          minimumScale,
+      ];
+    }, [
+      requestedPelvisOffset[0],
+      requestedPelvisOffset[1],
+      requestedPelvisOffset[2],
+      leftFootGrounded,
+      rightFootGrounded,
+      leftHip[0],
+      leftHip[1],
+      leftHip[2],
+      rightHip[0],
+      rightHip[1],
+      rightHip[2],
+      leftFootAnchor[0],
+      leftFootAnchor[1],
+      leftFootAnchor[2],
+      rightFootAnchor[0],
+      rightFootAnchor[1],
+      rightFootAnchor[2],
+      ankleTargetY,
+      minimumLegReach,
+      maximumLegReach,
+    ]);
 
   const movedPelvis: Point3D = [
     pelvis[0] +
@@ -202,18 +397,6 @@ export default function Wrestler({
       pelvisOffset[1],
     rightHip[2] +
       pelvisOffset[2],
-  ];
-
-  const leftFootAnchor: Point3D = [
-    leftAnkle[0],
-    0,
-    0,
-  ];
-
-  const rightFootAnchor: Point3D = [
-    rightAnkle[0],
-    0,
-    0,
   ];
 
   const initialPose = useMemo(
@@ -283,6 +466,25 @@ export default function Wrestler({
                 .upperRotation,
       },
     }));
+  };
+
+  const updateLegPose = (
+    side: "left" | "right",
+    legPose: LegPose,
+  ) => {
+    setPose((currentPose) => {
+      if (side === "left") {
+        return {
+          ...currentPose,
+          leftLeg: legPose,
+        };
+      }
+
+      return {
+        ...currentPose,
+        rightLeg: legPose,
+      };
+    });
   };
 
   const updateArmPose = (
@@ -543,57 +745,155 @@ export default function Wrestler({
 
 
 
-      <GroundedLeg
-        hip={movedLeftHip}
-        footAnchor={
-          leftFootAnchor
-        }
-        thighLength={
-          dimensions.thighLength
-        }
-        lowerLegLength={
-          dimensions.lowerLegLength
-        }
-        footLength={
-          dimensions.footLength
-        }
-        footWidth={
-          dimensions.footWidth
-        }
-        footHeight={footHeight}
-        thighRadius={thighRadius}
-        lowerLegRadius={
-          lowerLegRadius
-        }
-        color="#70d8e8"
-        side="left"
-      />
+      {leftFootGrounded ? (
+        <GroundedLeg
+          hip={movedLeftHip}
+          footAnchor={
+            leftFootAnchor
+          }
+          thighLength={
+            dimensions.thighLength
+          }
+          lowerLegLength={
+            dimensions.lowerLegLength
+          }
+          footLength={
+            dimensions.footLength
+          }
+          footWidth={
+            dimensions.footWidth
+          }
+          footHeight={footHeight}
+          thighRadius={thighRadius}
+          lowerLegRadius={
+            lowerLegRadius
+          }
+          color="#70d8e8"
+          side="left"
+        />
+      ) : (
+        <group
+          position={[
+            pelvisOffset[0],
+            pelvisOffset[1],
+            pelvisOffset[2],
+          ]}
+        >
+          <ArticulatedLeg
+            role={role}
+            side="left"
+            hip={leftHip}
+            grounded={false}
+            thighLength={
+              dimensions.thighLength
+            }
+            lowerLegLength={
+              dimensions.lowerLegLength
+            }
+            footLength={
+              dimensions.footLength
+            }
+            footWidth={
+              dimensions.footWidth
+            }
+            footHeight={footHeight}
+            thighRadius={thighRadius}
+            lowerLegRadius={
+              lowerLegRadius
+            }
+            color={color}
+            selectedJoint={
+              selectedJoint
+            }
+            jointEditEnabled={
+              jointEditEnabled
+            }
+            pose={pose.leftLeg}
+            onSelect={selectJoint}
+            onPoseChange={(legPose) =>
+              updateLegPose(
+                "left",
+                legPose,
+              )
+            }
+          />
+        </group>
+      )}
 
-      <GroundedLeg
-        hip={movedRightHip}
-        footAnchor={
-          rightFootAnchor
-        }
-        thighLength={
-          dimensions.thighLength
-        }
-        lowerLegLength={
-          dimensions.lowerLegLength
-        }
-        footLength={
-          dimensions.footLength
-        }
-        footWidth={
-          dimensions.footWidth
-        }
-        footHeight={footHeight}
-        thighRadius={thighRadius}
-        lowerLegRadius={
-          lowerLegRadius
-        }
-        color="#70d8e8"
-        side="right"
-      />
+      {rightFootGrounded ? (
+        <GroundedLeg
+          hip={movedRightHip}
+          footAnchor={
+            rightFootAnchor
+          }
+          thighLength={
+            dimensions.thighLength
+          }
+          lowerLegLength={
+            dimensions.lowerLegLength
+          }
+          footLength={
+            dimensions.footLength
+          }
+          footWidth={
+            dimensions.footWidth
+          }
+          footHeight={footHeight}
+          thighRadius={thighRadius}
+          lowerLegRadius={
+            lowerLegRadius
+          }
+          color="#70d8e8"
+          side="right"
+        />
+      ) : (
+        <group
+          position={[
+            pelvisOffset[0],
+            pelvisOffset[1],
+            pelvisOffset[2],
+          ]}
+        >
+          <ArticulatedLeg
+            role={role}
+            side="right"
+            hip={rightHip}
+            grounded={false}
+            thighLength={
+              dimensions.thighLength
+            }
+            lowerLegLength={
+              dimensions.lowerLegLength
+            }
+            footLength={
+              dimensions.footLength
+            }
+            footWidth={
+              dimensions.footWidth
+            }
+            footHeight={footHeight}
+            thighRadius={thighRadius}
+            lowerLegRadius={
+              lowerLegRadius
+            }
+            color={color}
+            selectedJoint={
+              selectedJoint
+            }
+            jointEditEnabled={
+              jointEditEnabled
+            }
+            pose={pose.rightLeg}
+            onSelect={selectJoint}
+            onPoseChange={(legPose) =>
+              updateLegPose(
+                "right",
+                legPose,
+              )
+            }
+          />
+        </group>
+      )}
     </group>
   );
 }

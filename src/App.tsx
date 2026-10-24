@@ -251,10 +251,21 @@ export default function App() {
     pelvisHeightOffset,
     pelvisLateralOffset,
     lowerSpineSideBend,
-    upperSpineSideBend,
+    upperSpineSideBend,    leftFootGrounded,
+    rightFootGrounded,
   } = useControls(
     "姿勢調整",
     {
+      leftFootGrounded: {
+        value: true,
+        label: "左足 接地固定",
+      },
+
+      rightFootGrounded: {
+        value: true,
+        label: "右足 接地固定",
+      },
+
       pelvisHeightOffset: {
         value: 0,
         min: -0.45,
@@ -324,6 +335,12 @@ export default function App() {
         rotation={[0, Math.PI / 2, 0]}
         heightCm={subjectHeightCm}
         weightKg={subjectWeightKg}
+        leftFootGrounded={
+          leftFootGrounded
+        }
+        rightFootGrounded={
+          rightFootGrounded
+        }
         pelvisHeightOffset={
           pelvisHeightOffset
         }
@@ -346,6 +363,8 @@ export default function App() {
         rotation={[0, -Math.PI / 2, 0]}
         heightCm={objectHeightCm}
         weightKg={objectWeightKg}
+        leftFootGrounded={true}
+        rightFootGrounded={true}
         color="#d9e8ff"
       />
 
