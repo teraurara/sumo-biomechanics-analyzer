@@ -28,6 +28,7 @@ export interface LegPose {
 export interface SpinePose {
   lowerRotation: Rotation3D;
   upperRotation: Rotation3D;
+  neckRotation: Rotation3D;
 }
 
 export interface WrestlerPose {
@@ -94,6 +95,12 @@ export function createDefaultWrestlerPose(
       ],
 
       upperRotation: [
+        0,
+        0,
+        0,
+      ],
+
+      neckRotation: [
         0,
         0,
         0,

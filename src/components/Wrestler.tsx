@@ -3,6 +3,7 @@ import * as THREE from "three";
 import ArticulatedArm from "./ArticulatedArm";
 import ArticulatedLeg from "./ArticulatedLeg";
 import SpineControl from "./SpineControl";
+import NeckControl from "./NeckControl";
 import {
   createDefaultWrestlerPose,
   type ArmPose,
@@ -197,11 +198,6 @@ export default function Wrestler({
     0,
   ];
 
-  const headCenterY =
-    neck[1] +
-    dimensions.neckLength +
-    dimensions.headRadius;
-
   const armRadius =
     0.064 * heightScale * thickness;
 
@@ -250,6 +246,19 @@ export default function Wrestler({
     heightCm,
     weightKg,
   ]);
+
+  const updateNeckRotation = (
+    rotationValue: Rotation3D,
+  ) => {
+    setPose((currentPose) => ({
+      ...currentPose,
+      spine: {
+        ...currentPose.spine,
+        neckRotation:
+          rotationValue,
+      },
+    }));
+  };
 
   const updateSpinePose = (
     segment:
@@ -326,24 +335,6 @@ export default function Wrestler({
         masses,
       }}
     >
-      <mesh
-        position={[0, headCenterY, 0]}
-        castShadow
-        receiveShadow
-      >
-        <sphereGeometry
-          args={[
-            dimensions.headRadius * thickness,
-            24,
-            24,
-          ]}
-        />
-        <meshStandardMaterial
-          color={color}
-          roughness={0.65}
-        />
-      </mesh>
-
       <Link
         start={neck}
         end={[
@@ -440,6 +431,45 @@ export default function Wrestler({
                 roughness={0.7}
               />
             </mesh>
+
+            <group
+              position={[
+                0,
+                neck[1] -
+                  upperSpine[1],
+                0,
+              ]}
+            >
+              <NeckControl
+                length={
+                  dimensions.neckLength
+                }
+                radius={
+                  0.07 *
+                  heightScale *
+                  thickness
+                }
+                headRadius={
+                  dimensions.headRadius *
+                  thickness
+                }
+                color={color}
+                selectedJoint={
+                  selectedJoint
+                }
+                jointEditEnabled={
+                  jointEditEnabled
+                }
+                role={role}
+                rotation={
+                  pose.spine.neckRotation
+                }
+                onSelect={selectJoint}
+                onRotationChange={
+                  updateNeckRotation
+                }
+              />
+            </group>
           </SpineControl>
         </SpineControl>
       </group>
