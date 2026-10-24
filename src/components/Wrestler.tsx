@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import ArticulatedArm from "./ArticulatedArm";
-import ArticulatedLeg from "./ArticulatedLeg";
+import GroundedLeg from "./GroundedLeg";
 import SpineControl from "./SpineControl";
 import NeckControl from "./NeckControl";
 import {
   createDefaultWrestlerPose,
   type ArmPose,
-  type LegPose,
   type Rotation3D,
   type WrestlerPose,
 } from "../models/wrestlerPose";
@@ -26,8 +25,10 @@ interface WrestlerProps {
   color?: string;
   role?: "subject" | "object";
   jointEditEnabled?: boolean;
-  leftFootGrounded?: boolean;
-  rightFootGrounded?: boolean;
+  pelvisHeightOffset?: number;
+  pelvisLateralOffset?: number;
+  lowerSpineSideBend?: number;
+  upperSpineSideBend?: number;
 }
 
 export default function Wrestler({
@@ -38,8 +39,10 @@ export default function Wrestler({
   color = "#ffffff",
   role = "object",
   jointEditEnabled = false,
-  leftFootGrounded = true,
-  rightFootGrounded = true,
+  pelvisHeightOffset = 0,
+  pelvisLateralOffset = 0,
+  lowerSpineSideBend = 0,
+  upperSpineSideBend = 0,
 }: WrestlerProps) {
   const dimensions = createBodyDimensions({
     heightCm,
@@ -168,6 +171,51 @@ export default function Wrestler({
       ? "#ffd84d"
       : color;
 
+  const pelvisOffset: Point3D = [
+    pelvisLateralOffset,
+    pelvisHeightOffset,
+    0,
+  ];
+
+  const movedPelvis: Point3D = [
+    pelvis[0] +
+      pelvisOffset[0],
+    pelvis[1] +
+      pelvisOffset[1],
+    pelvis[2] +
+      pelvisOffset[2],
+  ];
+
+  const movedLeftHip: Point3D = [
+    leftHip[0] +
+      pelvisOffset[0],
+    leftHip[1] +
+      pelvisOffset[1],
+    leftHip[2] +
+      pelvisOffset[2],
+  ];
+
+  const movedRightHip: Point3D = [
+    rightHip[0] +
+      pelvisOffset[0],
+    rightHip[1] +
+      pelvisOffset[1],
+    rightHip[2] +
+      pelvisOffset[2],
+  ];
+
+  const leftFootAnchor: Point3D = [
+    leftAnkle[0],
+    0,
+    0,
+  ];
+
+  const rightFootAnchor: Point3D = [
+    rightAnkle[0],
+    0,
+    0,
+  ];
+
   const initialPose = useMemo(
     () =>
       createDefaultWrestlerPose({
@@ -256,25 +304,6 @@ export default function Wrestler({
     });
   };
 
-  const updateLegPose = (
-    side: "left" | "right",
-    legPose: LegPose,
-  ) => {
-    setPose((currentPose) => {
-      if (side === "left") {
-        return {
-          ...currentPose,
-          leftLeg: legPose,
-        };
-      }
-
-      return {
-        ...currentPose,
-        rightLeg: legPose,
-      };
-    });
-  };
-
   return (
     <group
       position={position}
@@ -289,7 +318,7 @@ export default function Wrestler({
         masses,
       }}
     >
-      <group position={pelvis}>
+      <group position={movedPelvis}>
         <SpineControl
           name="lowerSpine"
           length={
@@ -303,9 +332,15 @@ export default function Wrestler({
             jointEditEnabled
           }
           role={role}
-          rotation={
-            pose.spine.lowerRotation
-          }
+          rotation={[
+            pose.spine
+              .lowerRotation[0],
+            pose.spine
+              .lowerRotation[1],
+            pose.spine
+              .lowerRotation[2] +
+              lowerSpineSideBend,
+          ]}
           onSelect={selectJoint}
           onRotationChange={(
             rotationValue
@@ -331,9 +366,15 @@ export default function Wrestler({
               jointEditEnabled
             }
             role={role}
-            rotation={
-              pose.spine.upperRotation
-            }
+            rotation={[
+              pose.spine
+                .upperRotation[0],
+              pose.spine
+                .upperRotation[1],
+              pose.spine
+                .upperRotation[2] +
+                upperSpineSideBend,
+            ]}
             onSelect={selectJoint}
             onRotationChange={(
               rotationValue
@@ -483,7 +524,7 @@ export default function Wrestler({
       </group>
 
       <mesh
-        position={pelvis}
+        position={movedPelvis}
         castShadow
         receiveShadow
       >
@@ -502,10 +543,11 @@ export default function Wrestler({
 
 
 
-      <ArticulatedLeg
-        role={role}
-        side="left"
-        hip={leftHip}
+      <GroundedLeg
+        hip={movedLeftHip}
+        footAnchor={
+          leftFootAnchor
+        }
         thighLength={
           dimensions.thighLength
         }
@@ -523,28 +565,15 @@ export default function Wrestler({
         lowerLegRadius={
           lowerLegRadius
         }
-        color={color}
-        selectedJoint={selectedJoint}
-        jointEditEnabled={
-          jointEditEnabled
-        }
-        grounded={
-          leftFootGrounded
-        }
-        pose={pose.leftLeg}
-        onSelect={selectJoint}
-        onPoseChange={(legPose) =>
-          updateLegPose(
-            "left",
-            legPose,
-          )
-        }
+        color="#70d8e8"
+        side="left"
       />
 
-      <ArticulatedLeg
-        role={role}
-        side="right"
-        hip={rightHip}
+      <GroundedLeg
+        hip={movedRightHip}
+        footAnchor={
+          rightFootAnchor
+        }
         thighLength={
           dimensions.thighLength
         }
@@ -562,22 +591,8 @@ export default function Wrestler({
         lowerLegRadius={
           lowerLegRadius
         }
-        color={color}
-        selectedJoint={selectedJoint}
-        jointEditEnabled={
-          jointEditEnabled
-        }
-        grounded={
-          rightFootGrounded
-        }
-        pose={pose.rightLeg}
-        onSelect={selectJoint}
-        onPoseChange={(legPose) =>
-          updateLegPose(
-            "right",
-            legPose,
-          )
-        }
+        color="#70d8e8"
+        side="right"
       />
     </group>
   );

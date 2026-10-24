@@ -205,8 +205,6 @@ export default function App() {
   const {
     subjectHeightCm,
     subjectWeightKg,
-    leftFootGrounded,
-    rightFootGrounded,
   } = useControls(
     "主体力士",
     {
@@ -223,16 +221,6 @@ export default function App() {
         max: 300,
         step: 1,
         label: "体重 kg",
-      },
-
-      leftFootGrounded: {
-        value: true,
-        label: "左足を接地固定",
-      },
-
-      rightFootGrounded: {
-        value: true,
-        label: "右足を接地固定",
       },
     },
   );
@@ -259,6 +247,48 @@ export default function App() {
       },
     },
   );
+  const {
+    pelvisHeightOffset,
+    pelvisLateralOffset,
+    lowerSpineSideBend,
+    upperSpineSideBend,
+  } = useControls(
+    "姿勢調整",
+    {
+      pelvisHeightOffset: {
+        value: 0,
+        min: -0.45,
+        max: 0.15,
+        step: 0.01,
+        label: "骨盤 上下 m",
+      },
+
+      pelvisLateralOffset: {
+        value: 0,
+        min: -0.45,
+        max: 0.45,
+        step: 0.01,
+        label: "骨盤 左右 m",
+      },
+
+      lowerSpineSideBend: {
+        value: 0,
+        min: -60,
+        max: 60,
+        step: 1,
+        label: "腰椎 側屈 deg",
+      },
+
+      upperSpineSideBend: {
+        value: 0,
+        min: -60,
+        max: 60,
+        step: 1,
+        label: "胸椎 側屈 deg",
+      },
+    },
+  );
+
   return (
     <Canvas
       shadows
@@ -294,11 +324,17 @@ export default function App() {
         rotation={[0, Math.PI / 2, 0]}
         heightCm={subjectHeightCm}
         weightKg={subjectWeightKg}
-        leftFootGrounded={
-          leftFootGrounded
+        pelvisHeightOffset={
+          pelvisHeightOffset
         }
-        rightFootGrounded={
-          rightFootGrounded
+        pelvisLateralOffset={
+          pelvisLateralOffset
+        }
+        lowerSpineSideBend={
+          lowerSpineSideBend
+        }
+        upperSpineSideBend={
+          upperSpineSideBend
         }
         color="#ffffff"
       />
@@ -310,8 +346,6 @@ export default function App() {
         rotation={[0, -Math.PI / 2, 0]}
         heightCm={objectHeightCm}
         weightKg={objectWeightKg}
-        leftFootGrounded={true}
-        rightFootGrounded={true}
         color="#d9e8ff"
       />
 
