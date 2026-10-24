@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import * as THREE from "three";
 import ArticulatedArm from "./ArticulatedArm";
 import GroundedLeg from "./GroundedLeg";
 import ArticulatedLeg from "./ArticulatedLeg";
 import SpineControl from "./SpineControl";
+import ShoulderGirdle from "./ShoulderGirdle";
 import NeckControl from "./NeckControl";
 import {
   createDefaultWrestlerPose,
@@ -33,6 +35,9 @@ interface WrestlerProps {
   pelvisLateralOffset?: number;
   lowerSpineSideBend?: number;
   upperSpineSideBend?: number;
+  pelvisTwist?: number;
+  pelvisSideTilt?: number;
+  pelvisForwardTilt?: number;
 }
 
 export default function Wrestler({
@@ -49,6 +54,9 @@ export default function Wrestler({
   pelvisLateralOffset = 0,
   lowerSpineSideBend = 0,
   upperSpineSideBend = 0,
+  pelvisTwist = 0,
+  pelvisSideTilt = 0,
+  pelvisForwardTilt = 0,
 }: WrestlerProps) {
   const dimensions = createBodyDimensions({
     heightCm,
@@ -372,6 +380,40 @@ export default function Wrestler({
       maximumLegReach,
     ]);
 
+  const pelvisRotationRadians:
+    Point3D = [
+      THREE.MathUtils.degToRad(
+        pelvisForwardTilt,
+      ),
+
+      THREE.MathUtils.degToRad(
+        pelvisTwist,
+      ),
+
+      THREE.MathUtils.degToRad(
+        pelvisSideTilt,
+      ),
+    ];
+
+  const pelvisQuaternion =
+    useMemo(
+      () =>
+        new THREE.Quaternion()
+          .setFromEuler(
+            new THREE.Euler(
+              pelvisRotationRadians[0],
+              pelvisRotationRadians[1],
+              pelvisRotationRadians[2],
+              "XYZ",
+            ),
+          ),
+      [
+        pelvisRotationRadians[0],
+        pelvisRotationRadians[1],
+        pelvisRotationRadians[2],
+      ],
+    );
+
   const movedPelvis: Point3D = [
     pelvis[0] +
       pelvisOffset[0],
@@ -381,23 +423,41 @@ export default function Wrestler({
       pelvisOffset[2],
   ];
 
-  const movedLeftHip: Point3D = [
-    leftHip[0] +
-      pelvisOffset[0],
-    leftHip[1] +
-      pelvisOffset[1],
-    leftHip[2] +
-      pelvisOffset[2],
-  ];
+  const rotatePointAroundPelvis = (
+    point: Point3D,
+  ): Point3D => {
+    const relativePoint =
+      new THREE.Vector3(
+        point[0] - pelvis[0],
+        point[1] - pelvis[1],
+        point[2] - pelvis[2],
+      );
 
-  const movedRightHip: Point3D = [
-    rightHip[0] +
-      pelvisOffset[0],
-    rightHip[1] +
-      pelvisOffset[1],
-    rightHip[2] +
-      pelvisOffset[2],
-  ];
+    relativePoint.applyQuaternion(
+      pelvisQuaternion,
+    );
+
+    return [
+      movedPelvis[0] +
+        relativePoint.x,
+
+      movedPelvis[1] +
+        relativePoint.y,
+
+      movedPelvis[2] +
+        relativePoint.z,
+    ];
+  };
+
+  const movedLeftHip: Point3D =
+    rotatePointAroundPelvis(
+      leftHip,
+    );
+
+  const movedRightHip: Point3D =
+    rotatePointAroundPelvis(
+      rightHip,
+    );
 
   const initialPose = useMemo(
     () =>
@@ -520,7 +580,10 @@ export default function Wrestler({
         masses,
       }}
     >
-      <group position={movedPelvis}>
+      <group
+        position={movedPelvis}
+        rotation={pelvisRotationRadians}
+      >
         <SpineControl
           name="lowerSpine"
           length={
@@ -614,6 +677,18 @@ export default function Wrestler({
                 roughness={0.7}
               />
             </mesh>
+
+      <ShoulderGirdle
+        shoulderHalfWidth={
+          shoulderHalfWidth
+        }
+        radius={armRadius * 0.72}
+        color={upperBodyChainColor}
+        highlighted={
+          lowerSpineSelected ||
+          upperSpineSelected
+        }
+      />
 
       <ArticulatedArm
         role={role}
@@ -727,6 +802,7 @@ export default function Wrestler({
 
       <mesh
         position={movedPelvis}
+        rotation={pelvisRotationRadians}
         castShadow
         receiveShadow
       >
@@ -770,19 +846,11 @@ export default function Wrestler({
           }
           color="#70d8e8"
           side="left"
-        />
-      ) : (
-        <group
-          position={[
-            pelvisOffset[0],
-            pelvisOffset[1],
-            pelvisOffset[2],
-          ]}
-        >
+        />      ) : (
           <ArticulatedLeg
             role={role}
             side="left"
-            hip={leftHip}
+            hip={movedLeftHip}
             grounded={false}
             thighLength={
               dimensions.thighLength
@@ -816,9 +884,7 @@ export default function Wrestler({
                 legPose,
               )
             }
-          />
-        </group>
-      )}
+          />      )}
 
       {rightFootGrounded ? (
         <GroundedLeg
@@ -845,19 +911,11 @@ export default function Wrestler({
           }
           color="#70d8e8"
           side="right"
-        />
-      ) : (
-        <group
-          position={[
-            pelvisOffset[0],
-            pelvisOffset[1],
-            pelvisOffset[2],
-          ]}
-        >
+        />      ) : (
           <ArticulatedLeg
             role={role}
             side="right"
-            hip={rightHip}
+            hip={movedRightHip}
             grounded={false}
             thighLength={
               dimensions.thighLength
@@ -891,9 +949,7 @@ export default function Wrestler({
                 legPose,
               )
             }
-          />
-        </group>
-      )}
+          />      )}
     </group>
   );
 }
