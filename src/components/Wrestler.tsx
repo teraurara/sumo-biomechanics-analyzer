@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import ArticulatedArm from "./ArticulatedArm";
 import ArticulatedLeg from "./ArticulatedLeg";
+import SpineControl from "./SpineControl";
 import {
   createDefaultWrestlerPose,
   type ArmPose,
   type LegPose,
+  type Rotation3D,
   type WrestlerPose,
 } from "../models/wrestlerPose";
 import { getJointDefinition } from "../models/jointLimits";
@@ -20,15 +22,6 @@ interface LinkProps {
   start: Point3D;
   end: Point3D;
   radius: number;
-  color?: string;
-}
-
-interface JointProps {
-  name: string;
-  position: Point3D;
-  radius: number;
-  selectedJoint: string | null;
-  onSelect: (jointName: string) => void;
   color?: string;
 }
 
@@ -84,46 +77,6 @@ function Link({
       <meshStandardMaterial
         color={color}
         roughness={0.7}
-      />
-    </mesh>
-  );
-}
-
-function Joint({
-  name,
-  position,
-  radius,
-  selectedJoint,
-  onSelect,
-  color = "#ffffff",
-}: JointProps) {
-  const isSelected = selectedJoint === name;
-
-  return (
-    <mesh
-      position={position}
-      castShadow
-      receiveShadow
-      scale={isSelected ? 1.18 : 1}
-      onPointerDown={(event) => {
-        event.stopPropagation();
-        onSelect(name);
-      }}
-      onPointerEnter={(event) => {
-        event.stopPropagation();
-        document.body.style.cursor = "pointer";
-      }}
-      onPointerLeave={() => {
-        document.body.style.cursor = "default";
-      }}
-    >
-      <sphereGeometry args={[radius, 20, 20]} />
-
-      <meshStandardMaterial
-        color={isSelected ? "#ff8c00" : color}
-        emissive={isSelected ? "#7a2f00" : "#000000"}
-        emissiveIntensity={isSelected ? 0.45 : 0}
-        roughness={0.65}
       />
     </mesh>
   );
@@ -298,6 +251,29 @@ export default function Wrestler({
     weightKg,
   ]);
 
+  const updateSpinePose = (
+    segment:
+      "lower" | "upper",
+    rotationValue: Rotation3D,
+  ) => {
+    setPose((currentPose) => ({
+      ...currentPose,
+      spine: {
+        ...currentPose.spine,
+        lowerRotation:
+          segment === "lower"
+            ? rotationValue
+            : currentPose.spine
+                .lowerRotation,
+        upperRotation:
+          segment === "upper"
+            ? rotationValue
+            : currentPose.spine
+                .upperRotation,
+      },
+    }));
+  };
+
   const updateArmPose = (
     side: "left" | "right",
     armPose: ArmPose,
@@ -382,39 +358,91 @@ export default function Wrestler({
         }
       />
 
-      <Link
-        start={pelvis}
-        end={lowerSpine}
-        radius={torsoRadius * 0.86}
-      />
+      <group position={pelvis}>
+        <SpineControl
+          name="lowerSpine"
+          length={
+            lowerSpine[1] -
+            pelvis[1]
+          }
+          radius={torsoRadius * 0.86}
+          color={color}
+          selectedJoint={selectedJoint}
+          jointEditEnabled={
+            jointEditEnabled
+          }
+          role={role}
+          rotation={
+            pose.spine.lowerRotation
+          }
+          onSelect={selectJoint}
+          onRotationChange={(
+            rotationValue
+          ) =>
+            updateSpinePose(
+              "lower",
+              rotationValue,
+            )
+          }
+        >
+          <SpineControl
+            name="upperSpine"
+            length={
+              upperSpine[1] -
+              lowerSpine[1]
+            }
+            radius={torsoRadius}
+            color={color}
+            selectedJoint={
+              selectedJoint
+            }
+            jointEditEnabled={
+              jointEditEnabled
+            }
+            role={role}
+            rotation={
+              pose.spine.upperRotation
+            }
+            onSelect={selectJoint}
+            onRotationChange={(
+              rotationValue
+            ) =>
+              updateSpinePose(
+                "upper",
+                rotationValue,
+              )
+            }
+          >
+            <mesh
+              position={[
+                0,
+                (
+                  neck[1] -
+                  upperSpine[1]
+                ) / 2,
+                0,
+              ]}
+              castShadow
+              receiveShadow
+            >
+              <cylinderGeometry
+                args={[
+                  torsoRadius * 0.74,
+                  torsoRadius * 0.74,
+                  neck[1] -
+                    upperSpine[1],
+                  20,
+                ]}
+              />
 
-      <Link
-        start={lowerSpine}
-        end={upperSpine}
-        radius={torsoRadius}
-      />
-
-      <Link
-        start={upperSpine}
-        end={neck}
-        radius={torsoRadius * 0.74}
-      />
-
-      <Joint
-        name="lowerSpine"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={lowerSpine}
-        radius={torsoRadius * 0.92}
-      />
-
-      <Joint
-        name="upperSpine"
-        selectedJoint={selectedJoint}
-        onSelect={selectJoint}
-        position={upperSpine}
-        radius={torsoRadius * 1.08}
-      />
+              <meshStandardMaterial
+                color={color}
+                roughness={0.7}
+              />
+            </mesh>
+          </SpineControl>
+        </SpineControl>
+      </group>
 
       <mesh
         position={pelvis}

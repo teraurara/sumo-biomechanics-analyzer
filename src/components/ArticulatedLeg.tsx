@@ -3,20 +3,24 @@ import {
   useState,
 } from "react";
 
+import * as THREE from "three";
+
 import type {
   ThreeEvent,
 } from "@react-three/fiber";
 
-import {
-  clampJointAngle,
-} from "../models/jointLimits";
+import { useThree } from "@react-three/fiber";
 
 import {
   degreesToRadians,
   type LegPose,
   type Point3D,
-  type Rotation3D,
 } from "../models/wrestlerPose";
+
+import {
+  rotateBallJointFromCamera,
+  rotateHingeFromDrag,
+} from "../utils/dragRotation";
 
 interface ArticulatedLegProps {
   role: "subject" | "object";
@@ -108,85 +112,7 @@ function SelectableJoint({
   );
 }
 
-function normalizeAngle(
-  value: number,
-): number {
-  return (
-    (
-      value % 360
-    ) + 360
-  ) % 360;
-}
 
-function rotateBallJoint(
-  rotation: Rotation3D,
-  jointName: string,
-  deltaX: number,
-  deltaY: number,
-): Rotation3D {
-  const sensitivity = 0.35;
-
-  const nextX = clampJointAngle(
-    jointName,
-    "x",
-    normalizeAngle(
-      rotation[0] -
-        deltaY * sensitivity,
-    ),
-  );
-
-  const nextY = clampJointAngle(
-    jointName,
-    "y",
-    normalizeAngle(
-      rotation[1] +
-        deltaX * sensitivity,
-    ),
-  );
-
-  const nextZ = clampJointAngle(
-    jointName,
-    "z",
-    normalizeAngle(
-      rotation[2] +
-        (
-          deltaX -
-          deltaY
-        ) * 0.1,
-    ),
-  );
-
-  return [
-    nextX,
-    nextY,
-    nextZ,
-  ];
-}
-
-function rotateHingeJoint(
-  rotation: Rotation3D,
-  jointName: string,
-  deltaX: number,
-  deltaY: number,
-): Rotation3D {
-  const nextX = clampJointAngle(
-    jointName,
-    "x",
-    normalizeAngle(
-      rotation[0] +
-        (
-          deltaX -
-          deltaY
-        ) * 0.35,
-    ),
-  );
-
-  return [
-    nextX,
-    rotation[1],
-    rotation[2],
-  ];
-}
 
 export default function ArticulatedLeg({
   role,
@@ -223,6 +149,11 @@ export default function ArticulatedLeg({
       x: 0,
       y: 0,
     });
+
+  const legRootRef =
+    useRef<THREE.Group>(null);
+
+  const { camera } = useThree();
 
   const selectedIsHip =
     selectedJoint === hipName;
@@ -331,12 +262,22 @@ export default function ArticulatedLeg({
       onPoseChange({
         ...pose,
         hipRotation:
-          rotateBallJoint(
-            pose.hipRotation,
-            hipName,
+          rotateBallJointFromCamera({
+            rotation:
+              pose.hipRotation,
+            jointName:
+              hipName,
             deltaX,
             deltaY,
-          ),
+            camera,
+            parentWorldQuaternion:
+              legRootRef.current
+                ?.parent
+                ?.getWorldQuaternion(
+                  new THREE.Quaternion(),
+                ) ??
+              new THREE.Quaternion(),
+          }),
         grounded: false,
       });
 
@@ -347,7 +288,7 @@ export default function ArticulatedLeg({
       onPoseChange({
         ...pose,
         kneeRotation:
-          rotateHingeJoint(
+          rotateHingeFromDrag(
             pose.kneeRotation,
             kneeName,
             deltaX,
@@ -363,12 +304,21 @@ export default function ArticulatedLeg({
       onPoseChange({
         ...pose,
         ankleRotation:
-          rotateBallJoint(
-            pose.ankleRotation,
-            ankleName,
+          rotateBallJointFromCamera({
+            rotation:
+              pose.ankleRotation,
+            jointName:
+              ankleName,
             deltaX,
             deltaY,
-          ),
+            camera,
+            parentWorldQuaternion:
+              legRootRef.current
+                ?.getWorldQuaternion(
+                  new THREE.Quaternion(),
+                ) ??
+              new THREE.Quaternion(),
+          }),
         grounded: false,
       });
     }
@@ -421,7 +371,10 @@ export default function ArticulatedLeg({
     );
 
   return (
-    <group position={hip}>
+    <group
+      ref={legRootRef}
+      position={hip}
+    >
       <SelectableJoint
         name={hipName}
         radius={

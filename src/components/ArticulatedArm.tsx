@@ -3,20 +3,24 @@ import {
   useState,
 } from "react";
 
+import * as THREE from "three";
+
 import type {
   ThreeEvent,
 } from "@react-three/fiber";
 
-import {
-  clampJointAngle,
-} from "../models/jointLimits";
+import { useThree } from "@react-three/fiber";
 
 import {
   degreesToRadians,
   type ArmPose,
   type Point3D,
-  type Rotation3D,
 } from "../models/wrestlerPose";
+
+import {
+  rotateBallJointFromCamera,
+  rotateHingeFromDrag,
+} from "../utils/dragRotation";
 
 interface ArticulatedArmProps {
   role: "subject" | "object";
@@ -106,98 +110,7 @@ function SelectableJoint({
   );
 }
 
-function normalizeAngle(
-  value: number,
-): number {
-  return (
-    (
-      value % 360
-    ) + 360
-  ) % 360;
-}
 
-function rotateBallJoint(
-  rotation: Rotation3D,
-  jointName: string,
-  deltaX: number,
-  deltaY: number,
-): Rotation3D {
-  const sensitivity = 0.35;
-
-  const nextX = clampJointAngle(
-    jointName,
-    "x",
-    normalizeAngle(
-      rotation[0] -
-        deltaY * sensitivity,
-    ),
-  );
-
-  const nextY = clampJointAngle(
-    jointName,
-    "y",
-    normalizeAngle(
-      rotation[1] +
-        deltaX * sensitivity,
-    ),
-  );
-
-  /*
-   * 斜め方向のドラッグを回旋へ少量配分する。
-   * 2次元ドラッグから3次元回転を近似するための
-   * 暫定的な仮想トラックボール処理。
-   */
-  const twistDelta =
-    (
-      deltaX -
-      deltaY
-    ) * 0.1;
-
-  const nextZ = clampJointAngle(
-    jointName,
-    "z",
-    normalizeAngle(
-      rotation[2] +
-        twistDelta,
-    ),
-  );
-
-  return [
-    nextX,
-    nextY,
-    nextZ,
-  ];
-}
-
-function rotateHingeJoint(
-  rotation: Rotation3D,
-  jointName: string,
-  deltaX: number,
-  deltaY: number,
-): Rotation3D {
-  const sensitivity = 0.35;
-
-  const deltaAngle =
-    (
-      deltaX -
-      deltaY
-    ) * sensitivity;
-
-  const nextX = clampJointAngle(
-    jointName,
-    "x",
-    normalizeAngle(
-      rotation[0] +
-        deltaAngle,
-    ),
-  );
-
-  return [
-    nextX,
-    rotation[1],
-    rotation[2],
-  ];
-}
 
 export default function ArticulatedArm({
   role,
@@ -235,6 +148,11 @@ export default function ArticulatedArm({
       x: 0,
       y: 0,
     });
+
+  const armRootRef =
+    useRef<THREE.Group>(null);
+
+  const { camera } = useThree();
 
   const selectedIsShoulder =
     selectedJoint === shoulderName;
@@ -343,12 +261,22 @@ export default function ArticulatedArm({
       onPoseChange({
         ...pose,
         shoulderRotation:
-          rotateBallJoint(
-            pose.shoulderRotation,
-            shoulderName,
+          rotateBallJointFromCamera({
+            rotation:
+              pose.shoulderRotation,
+            jointName:
+              shoulderName,
             deltaX,
             deltaY,
-          ),
+            camera,
+            parentWorldQuaternion:
+              armRootRef.current
+                ?.parent
+                ?.getWorldQuaternion(
+                  new THREE.Quaternion(),
+                ) ??
+              new THREE.Quaternion(),
+          }),
       });
 
       return;
@@ -358,7 +286,7 @@ export default function ArticulatedArm({
       onPoseChange({
         ...pose,
         elbowRotation:
-          rotateHingeJoint(
+          rotateHingeFromDrag(
             pose.elbowRotation,
             elbowName,
             deltaX,
@@ -373,12 +301,21 @@ export default function ArticulatedArm({
       onPoseChange({
         ...pose,
         wristRotation:
-          rotateBallJoint(
-            pose.wristRotation,
-            wristName,
+          rotateBallJointFromCamera({
+            rotation:
+              pose.wristRotation,
+            jointName:
+              wristName,
             deltaX,
             deltaY,
-          ),
+            camera,
+            parentWorldQuaternion:
+              armRootRef.current
+                ?.getWorldQuaternion(
+                  new THREE.Quaternion(),
+                ) ??
+              new THREE.Quaternion(),
+          }),
       });
     }
   };
@@ -430,7 +367,10 @@ export default function ArticulatedArm({
     );
 
   return (
-    <group position={shoulder}>
+    <group
+      ref={armRootRef}
+      position={shoulder}
+    >
       <SelectableJoint
         name={shoulderName}
         radius={
