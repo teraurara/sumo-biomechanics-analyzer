@@ -33,129 +33,38 @@ export interface JointDefinition {
   asymmetric: boolean;
 }
 
-const lockedAxis = (): AxisLimit => ({
-  minDeg: 0,
-  maxDeg: 0,
-});
-
-const createShoulderLimits = (): JointLimits => ({
-  x: {
-    minDeg: -100,
-    maxDeg: -10,
-  },
-
-  y: {
-    minDeg: -180,
-    maxDeg: 30,
-  },
-
-  z: {
-    minDeg: -100,
-    maxDeg: 45,
-  },
-});
-
-const createElbowLimits = (): JointLimits => ({
+const createUnlimitedLimits = (): JointLimits => ({
   x: {
     minDeg: 0,
-    maxDeg: 145,
+    maxDeg: 360,
   },
 
   y: {
-    minDeg: -80,
-    maxDeg: 80,
-  },
-
-  z: lockedAxis(),
-});
-
-const createWristLimits = (): JointLimits => ({
-  x: {
-    minDeg: -70,
-    maxDeg: 80,
-  },
-
-  y: {
-    minDeg: -20,
-    maxDeg: 20,
-  },
-
-  z: {
-    minDeg: -30,
-    maxDeg: 20,
-  },
-});
-
-const createSpineLimits = (): JointLimits => ({
-  x: {
-    minDeg: -25,
-    maxDeg: 35,
-  },
-
-  y: {
-    minDeg: -30,
-    maxDeg: 30,
-  },
-
-  z: {
-    minDeg: -25,
-    maxDeg: 25,
-  },
-});
-
-const createHipLimits = (): JointLimits => ({
-  x: {
-    minDeg: -30,
-    maxDeg: 120,
-  },
-
-  y: {
-    minDeg: -45,
-    maxDeg: 45,
-  },
-
-  z: {
-    minDeg: -30,
-    maxDeg: 45,
-  },
-});
-
-const createKneeLimits = (): JointLimits => ({
-  x: {
     minDeg: 0,
-    maxDeg: 145,
-  },
-
-  y: {
-    minDeg: -10,
-    maxDeg: 10,
-  },
-
-  z: lockedAxis(),
-});
-
-const createAnkleLimits = (): JointLimits => ({
-  x: {
-    minDeg: -50,
-    maxDeg: 25,
-  },
-
-  y: {
-    minDeg: -20,
-    maxDeg: 20,
+    maxDeg: 360,
   },
 
   z: {
-    minDeg: -30,
-    maxDeg: 20,
+    minDeg: 0,
+    maxDeg: 360,
   },
 });
 
-const createHandLimits = (): JointLimits => ({
-  x: lockedAxis(),
-  y: lockedAxis(),
-  z: lockedAxis(),
-});
+const createShoulderLimits = (): JointLimits => createUnlimitedLimits();
+
+const createElbowLimits = (): JointLimits => createUnlimitedLimits();
+
+const createWristLimits = (): JointLimits => createUnlimitedLimits();
+
+const createSpineLimits = (): JointLimits => createUnlimitedLimits();
+
+const createHipLimits = (): JointLimits => createUnlimitedLimits();
+
+const createKneeLimits = (): JointLimits => createUnlimitedLimits();
+
+const createAnkleLimits = (): JointLimits => createUnlimitedLimits();
+
+const createHandLimits = (): JointLimits => createUnlimitedLimits();
 
 export const JOINT_DEFINITIONS: Record<
   string,
@@ -327,6 +236,18 @@ export function clampJointAngle(
   const limit =
     definition.limits[axis];
 
+  const isFullRotation =
+    limit.minDeg === 0 &&
+    limit.maxDeg === 360;
+
+  if (isFullRotation) {
+    return (
+      (
+        angleDeg % 360
+      ) + 360
+    ) % 360;
+  }
+
   return Math.min(
     Math.max(
       angleDeg,
@@ -351,6 +272,14 @@ export function isAtJointLimit(
 
   const limit =
     definition.limits[axis];
+
+  const isFullRotation =
+    limit.minDeg === 0 &&
+    limit.maxDeg === 360;
+
+  if (isFullRotation) {
+    return false;
+  }
 
   return (
     Math.abs(

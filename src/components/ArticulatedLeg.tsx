@@ -9,8 +9,6 @@ import type {
 
 import {
   clampJointAngle,
-  isAtJointLimit,
-  type RotationAxis,
 } from "../models/jointLimits";
 
 import {
@@ -34,7 +32,6 @@ interface ArticulatedLegProps {
   color: string;
   selectedJoint: string | null;
   jointEditEnabled: boolean;
-  rotationAxis: RotationAxis;
   pose: LegPose;
   onSelect: (
     jointName: string,
@@ -111,45 +108,84 @@ function SelectableJoint({
   );
 }
 
-function readRotation(
-  rotation: Rotation3D,
-  axis: RotationAxis,
+function normalizeAngle(
+  value: number,
 ): number {
-  if (axis === "x") {
-    return rotation[0];
-  }
-
-  if (axis === "y") {
-    return rotation[1];
-  }
-
-  return rotation[2];
+  return (
+    (
+      value % 360
+    ) + 360
+  ) % 360;
 }
 
-function updateRotation(
+function rotateBallJoint(
   rotation: Rotation3D,
-  axis: RotationAxis,
-  value: number,
+  jointName: string,
+  deltaX: number,
+  deltaY: number,
 ): Rotation3D {
-  const next: Rotation3D = [
-    rotation[0],
+  const sensitivity = 0.35;
+
+  const nextX = clampJointAngle(
+    jointName,
+    "x",
+    normalizeAngle(
+      rotation[0] -
+        deltaY * sensitivity,
+    ),
+  );
+
+  const nextY = clampJointAngle(
+    jointName,
+    "y",
+    normalizeAngle(
+      rotation[1] +
+        deltaX * sensitivity,
+    ),
+  );
+
+  const nextZ = clampJointAngle(
+    jointName,
+    "z",
+    normalizeAngle(
+      rotation[2] +
+        (
+          deltaX -
+          deltaY
+        ) * 0.1,
+    ),
+  );
+
+  return [
+    nextX,
+    nextY,
+    nextZ,
+  ];
+}
+
+function rotateHingeJoint(
+  rotation: Rotation3D,
+  jointName: string,
+  deltaX: number,
+  deltaY: number,
+): Rotation3D {
+  const nextX = clampJointAngle(
+    jointName,
+    "x",
+    normalizeAngle(
+      rotation[0] +
+        (
+          deltaX -
+          deltaY
+        ) * 0.35,
+    ),
+  );
+
+  return [
+    nextX,
     rotation[1],
     rotation[2],
   ];
-
-  if (axis === "x") {
-    next[0] = value;
-  }
-
-  if (axis === "y") {
-    next[1] = value;
-  }
-
-  if (axis === "z") {
-    next[2] = value;
-  }
-
-  return next;
 }
 
 export default function ArticulatedLeg({
@@ -166,7 +202,6 @@ export default function ArticulatedLeg({
   color,
   selectedJoint,
   jointEditEnabled,
-  rotationAxis,
   pose,
   onSelect,
   onPoseChange,
@@ -207,32 +242,7 @@ export default function ArticulatedLeg({
       selectedIsAnkle
     );
 
-  const atLimit =
-    selectedIsHip
-      ? isAtJointLimit(
-          hipName,
-          rotationAxis,
-          readRotation(
-            pose.hipRotation,
-            rotationAxis,
-          ),
-        )
-      : selectedIsKnee
-        ? isAtJointLimit(
-            kneeName,
-            "x",
-            pose.kneeRotation[0],
-          )
-        : selectedIsAnkle
-          ? isAtJointLimit(
-              ankleName,
-              rotationAxis,
-              readRotation(
-                pose.ankleRotation,
-                rotationAxis,
-              ),
-            )
-          : false;
+  const atLimit = false;
 
   const movingColor =
     atLimit
@@ -317,56 +327,32 @@ export default function ArticulatedLeg({
       y: currentY,
     };
 
-    const deltaAngle =
-      (
-        deltaX -
-        deltaY
-      ) * 0.35;
-
     if (selectedIsHip) {
-      const currentAngle =
-        readRotation(
-          pose.hipRotation,
-          rotationAxis,
-        );
-
-      const nextAngle =
-        clampJointAngle(
-          hipName,
-          rotationAxis,
-          currentAngle +
-            deltaAngle,
-        );
-
       onPoseChange({
         ...pose,
         hipRotation:
-          updateRotation(
+          rotateBallJoint(
             pose.hipRotation,
-            rotationAxis,
-            nextAngle,
+            hipName,
+            deltaX,
+            deltaY,
           ),
+        grounded: false,
       });
 
       return;
     }
 
     if (selectedIsKnee) {
-      const nextAngle =
-        clampJointAngle(
-          kneeName,
-          "x",
-          pose.kneeRotation[0] +
-            deltaAngle,
-        );
-
       onPoseChange({
         ...pose,
-        kneeRotation: [
-          nextAngle,
-          0,
-          0,
-        ],
+        kneeRotation:
+          rotateHingeJoint(
+            pose.kneeRotation,
+            kneeName,
+            deltaX,
+            deltaY,
+          ),
         grounded: false,
       });
 
@@ -374,28 +360,16 @@ export default function ArticulatedLeg({
     }
 
     if (selectedIsAnkle) {
-      const currentAngle =
-        readRotation(
-          pose.ankleRotation,
-          rotationAxis,
-        );
-
-      const nextAngle =
-        clampJointAngle(
-          ankleName,
-          rotationAxis,
-          currentAngle +
-            deltaAngle,
-        );
-
       onPoseChange({
         ...pose,
         ankleRotation:
-          updateRotation(
+          rotateBallJoint(
             pose.ankleRotation,
-            rotationAxis,
-            nextAngle,
+            ankleName,
+            deltaX,
+            deltaY,
           ),
+        grounded: false,
       });
     }
   };

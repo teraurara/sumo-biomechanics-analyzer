@@ -51,7 +51,7 @@ export interface CreateDefaultPoseOptions {
 export function createDefaultArmPose(): ArmPose {
   return {
     shoulderRotation: [
-      -10,
+      350,
       0,
       0,
     ],

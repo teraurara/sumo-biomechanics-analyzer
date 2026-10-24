@@ -187,7 +187,6 @@ function Ground() {
 export default function App() {
   const {
     operationMode,
-    rotationAxis,
   } = useControls(
     "操作",
     {
@@ -200,15 +199,6 @@ export default function App() {
         label: "操作モード",
       },
 
-      rotationAxis: {
-        value: "z",
-        options: {
-          "X軸": "x",
-          "Y軸": "y",
-          "Z軸": "z",
-        },
-        label: "回転軸",
-      },
     },
   );
 
@@ -288,9 +278,6 @@ export default function App() {
       <Wrestler
         role="subject"
         jointEditEnabled={operationMode === "joint"}
-        rotationAxis={
-          rotationAxis as "x" | "y" | "z"
-        }
         position={[-0.85, DOHYO_HEIGHT / 2, 0]}
         rotation={[0, Math.PI / 2, 0]}
         heightCm={subjectHeightCm}
@@ -301,9 +288,6 @@ export default function App() {
       <Wrestler
         role="object"
         jointEditEnabled={false}
-        rotationAxis={
-          rotationAxis as "x" | "y" | "z"
-        }
         position={[0.85, DOHYO_HEIGHT / 2, 0]}
         rotation={[0, -Math.PI / 2, 0]}
         heightCm={objectHeightCm}

@@ -40,7 +40,6 @@ interface WrestlerProps {
   color?: string;
   role?: "subject" | "object";
   jointEditEnabled?: boolean;
-  rotationAxis?: "x" | "y" | "z";
 }
 
 function Link({
@@ -138,7 +137,6 @@ export default function Wrestler({
   color = "#ffffff",
   role = "object",
   jointEditEnabled = false,
-  rotationAxis = "z",
 }: WrestlerProps) {
   const dimensions = createBodyDimensions({
     heightCm,
@@ -456,7 +454,6 @@ export default function Wrestler({
         jointEditEnabled={
           jointEditEnabled
         }
-        rotationAxis={rotationAxis}
         pose={pose.leftArm}
         onSelect={selectJoint}
         onPoseChange={(armPose) =>
@@ -487,7 +484,6 @@ export default function Wrestler({
         jointEditEnabled={
           jointEditEnabled
         }
-        rotationAxis={rotationAxis}
         pose={pose.rightArm}
         onSelect={selectJoint}
         onPoseChange={(armPose) =>
@@ -524,7 +520,6 @@ export default function Wrestler({
         jointEditEnabled={
           jointEditEnabled
         }
-        rotationAxis={rotationAxis}
         pose={pose.leftLeg}
         onSelect={selectJoint}
         onPoseChange={(legPose) =>
@@ -561,7 +556,6 @@ export default function Wrestler({
         jointEditEnabled={
           jointEditEnabled
         }
-        rotationAxis={rotationAxis}
         pose={pose.rightLeg}
         onSelect={selectJoint}
         onPoseChange={(legPose) =>

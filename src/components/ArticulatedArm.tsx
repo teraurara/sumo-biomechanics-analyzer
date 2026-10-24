@@ -9,8 +9,6 @@ import type {
 
 import {
   clampJointAngle,
-  isAtJointLimit,
-  type RotationAxis,
 } from "../models/jointLimits";
 
 import {
@@ -32,7 +30,6 @@ interface ArticulatedArmProps {
   color: string;
   selectedJoint: string | null;
   jointEditEnabled: boolean;
-  rotationAxis: RotationAxis;
   pose: ArmPose;
   onSelect: (
     jointName: string,
@@ -109,45 +106,97 @@ function SelectableJoint({
   );
 }
 
-function updateRotation(
-  rotation: Rotation3D,
-  axis: RotationAxis,
+function normalizeAngle(
   value: number,
+): number {
+  return (
+    (
+      value % 360
+    ) + 360
+  ) % 360;
+}
+
+function rotateBallJoint(
+  rotation: Rotation3D,
+  jointName: string,
+  deltaX: number,
+  deltaY: number,
 ): Rotation3D {
-  const next: Rotation3D = [
-    rotation[0],
+  const sensitivity = 0.35;
+
+  const nextX = clampJointAngle(
+    jointName,
+    "x",
+    normalizeAngle(
+      rotation[0] -
+        deltaY * sensitivity,
+    ),
+  );
+
+  const nextY = clampJointAngle(
+    jointName,
+    "y",
+    normalizeAngle(
+      rotation[1] +
+        deltaX * sensitivity,
+    ),
+  );
+
+  /*
+   * 斜め方向のドラッグを回旋へ少量配分する。
+   * 2次元ドラッグから3次元回転を近似するための
+   * 暫定的な仮想トラックボール処理。
+   */
+  const twistDelta =
+    (
+      deltaX -
+      deltaY
+    ) * 0.1;
+
+  const nextZ = clampJointAngle(
+    jointName,
+    "z",
+    normalizeAngle(
+      rotation[2] +
+        twistDelta,
+    ),
+  );
+
+  return [
+    nextX,
+    nextY,
+    nextZ,
+  ];
+}
+
+function rotateHingeJoint(
+  rotation: Rotation3D,
+  jointName: string,
+  deltaX: number,
+  deltaY: number,
+): Rotation3D {
+  const sensitivity = 0.35;
+
+  const deltaAngle =
+    (
+      deltaX -
+      deltaY
+    ) * sensitivity;
+
+  const nextX = clampJointAngle(
+    jointName,
+    "x",
+    normalizeAngle(
+      rotation[0] +
+        deltaAngle,
+    ),
+  );
+
+  return [
+    nextX,
     rotation[1],
     rotation[2],
   ];
-
-  if (axis === "x") {
-    next[0] = value;
-  }
-
-  if (axis === "y") {
-    next[1] = value;
-  }
-
-  if (axis === "z") {
-    next[2] = value;
-  }
-
-  return next;
-}
-
-function readRotation(
-  rotation: Rotation3D,
-  axis: RotationAxis,
-): number {
-  if (axis === "x") {
-    return rotation[0];
-  }
-
-  if (axis === "y") {
-    return rotation[1];
-  }
-
-  return rotation[2];
 }
 
 export default function ArticulatedArm({
@@ -162,7 +211,6 @@ export default function ArticulatedArm({
   color,
   selectedJoint,
   jointEditEnabled,
-  rotationAxis,
   pose,
   onSelect,
   onPoseChange,
@@ -206,32 +254,7 @@ export default function ArticulatedArm({
       selectedIsWrist
     );
 
-  const jointAtLimit =
-    selectedIsShoulder
-      ? isAtJointLimit(
-          shoulderName,
-          rotationAxis,
-          readRotation(
-            pose.shoulderRotation,
-            rotationAxis,
-          ),
-        )
-      : selectedIsElbow
-        ? isAtJointLimit(
-            elbowName,
-            "x",
-            pose.elbowRotation[0],
-          )
-        : selectedIsWrist
-          ? isAtJointLimit(
-              wristName,
-              rotationAxis,
-              readRotation(
-                pose.wristRotation,
-                rotationAxis,
-              ),
-            )
-          : false;
+  const jointAtLimit = false;
 
   const movingColor =
     jointAtLimit
@@ -316,34 +339,15 @@ export default function ArticulatedArm({
       y: currentY,
     };
 
-    const deltaAngle =
-      (
-        deltaX -
-        deltaY
-      ) * 0.35;
-
     if (selectedIsShoulder) {
-      const currentAngle =
-        readRotation(
-          pose.shoulderRotation,
-          rotationAxis,
-        );
-
-      const nextAngle =
-        clampJointAngle(
-          shoulderName,
-          rotationAxis,
-          currentAngle +
-            deltaAngle,
-        );
-
       onPoseChange({
         ...pose,
         shoulderRotation:
-          updateRotation(
+          rotateBallJoint(
             pose.shoulderRotation,
-            rotationAxis,
-            nextAngle,
+            shoulderName,
+            deltaX,
+            deltaY,
           ),
       });
 
@@ -351,48 +355,29 @@ export default function ArticulatedArm({
     }
 
     if (selectedIsElbow) {
-      const nextAngle =
-        clampJointAngle(
-          elbowName,
-          "x",
-          pose.elbowRotation[0] +
-            deltaAngle,
-        );
-
       onPoseChange({
         ...pose,
-        elbowRotation: [
-          nextAngle,
-          0,
-          0,
-        ],
+        elbowRotation:
+          rotateHingeJoint(
+            pose.elbowRotation,
+            elbowName,
+            deltaX,
+            deltaY,
+          ),
       });
 
       return;
     }
 
     if (selectedIsWrist) {
-      const currentAngle =
-        readRotation(
-          pose.wristRotation,
-          rotationAxis,
-        );
-
-      const nextAngle =
-        clampJointAngle(
-          wristName,
-          rotationAxis,
-          currentAngle +
-            deltaAngle,
-        );
-
       onPoseChange({
         ...pose,
         wristRotation:
-          updateRotation(
+          rotateBallJoint(
             pose.wristRotation,
-            rotationAxis,
-            nextAngle,
+            wristName,
+            deltaX,
+            deltaY,
           ),
       });
     }
