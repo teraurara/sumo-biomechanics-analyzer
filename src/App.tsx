@@ -1,8 +1,12 @@
-import { useMemo } from "react";
+import {
+  useMemo,
+  useState,
+} from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import Wrestler from "./components/Wrestler";
+import SelectedJointPanel from "./components/SelectedJointPanel";
 import { useControls } from "leva";
 import {
   DEFAULT_POSE_PARAMETERS,
@@ -198,12 +202,26 @@ function Ground() {
 }
 
 export default function App() {
-  const poseParameters =
-    useControls(
-      "関節パラメータ",
-      POSE_CONTROL_SCHEMA,
-    ) as unknown as
-      PoseParameters;
+  const [
+    poseParameters,
+    setPoseParameters,
+  ] = useControls(
+    "関節パラメータ",
+    () => POSE_CONTROL_SCHEMA,
+  ) as unknown as [
+    PoseParameters,
+    (
+      values:
+        Partial<PoseParameters>
+    ) => void,
+  ];
+
+  const [
+    selectedJoint,
+    setSelectedJoint,
+  ] = useState<string | null>(
+    null,
+  );
 
   const subjectBasePose =
     useMemo(
@@ -382,7 +400,19 @@ export default function App() {
   );
 
   return (
-    <Canvas
+    <>
+      <SelectedJointPanel
+        selectedJoint={selectedJoint}
+        values={poseParameters}
+        onChange={(patch) =>
+          setPoseParameters(patch)
+        }
+        onClose={() =>
+          setSelectedJoint(null)
+        }
+      />
+
+      <Canvas
       shadows
       camera={{
         position: [0, 6, 10],
@@ -414,6 +444,9 @@ export default function App() {
         jointEditEnabled={false}
         controlledPose={
           subjectControlledPose
+        }
+        onJointSelect={
+          setSelectedJoint
         }
         position={[-0.85, DOHYO_HEIGHT / 2, 0]}
         rotation={[0, Math.PI / 2, 0]}
@@ -465,6 +498,7 @@ export default function App() {
         makeDefault
         enabled={operationMode === "camera"}
       />
-    </Canvas>
+      </Canvas>
+    </>
   );
 }

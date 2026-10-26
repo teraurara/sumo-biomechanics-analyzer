@@ -40,6 +40,7 @@ interface WrestlerProps {
   role?: "subject" | "object";
   jointEditEnabled?: boolean;
   controlledPose?: WrestlerPose;
+  onJointSelect?: (jointName: string) => void;
   leftFootGrounded?: boolean;
   rightFootGrounded?: boolean;
   pelvisHeightOffset?: number;
@@ -60,6 +61,7 @@ export default function Wrestler({
   role = "object",
   jointEditEnabled = false,
   controlledPose,
+  onJointSelect,
   leftFootGrounded = true,
   rightFootGrounded = true,
   pelvisHeightOffset = 0,
@@ -85,6 +87,7 @@ export default function Wrestler({
 
   const selectJoint = (jointName: string) => {
     setSelectedJoint(jointName);
+    onJointSelect?.(jointName);
 
     const definition =
       getJointDefinition(jointName);

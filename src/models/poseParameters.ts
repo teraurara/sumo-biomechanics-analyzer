@@ -74,7 +74,7 @@ export const DEFAULT_POSE_PARAMETERS:
     neckSideBend: 0,
     neckTwist: 0,
 
-    leftShoulderFlexion: -10,
+    leftShoulderFlexion: 10,
     leftShoulderAbduction: 0,
     leftShoulderRotation: 0,
     leftElbowFlexion: 15,
@@ -82,7 +82,7 @@ export const DEFAULT_POSE_PARAMETERS:
     leftWristFlexion: 0,
     leftWristDeviation: 0,
 
-    rightShoulderFlexion: -10,
+    rightShoulderFlexion: 10,
     rightShoulderAbduction: 0,
     rightShoulderRotation: 0,
     rightElbowFlexion: 15,
@@ -141,13 +141,13 @@ export function createPoseFromParameters(
 
     leftArm: {
       shoulderRotation: [
-        parameters.leftShoulderFlexion,
+        -parameters.leftShoulderFlexion,
         parameters.leftShoulderRotation,
         parameters.leftShoulderAbduction,
       ],
 
       elbowRotation: [
-        parameters.leftElbowFlexion,
+        -parameters.leftElbowFlexion,
         parameters.leftForearmRotation,
         0,
       ],
@@ -161,13 +161,13 @@ export function createPoseFromParameters(
 
     rightArm: {
       shoulderRotation: [
-        parameters.rightShoulderFlexion,
+        -parameters.rightShoulderFlexion,
         parameters.rightShoulderRotation,
         -parameters.rightShoulderAbduction,
       ],
 
       elbowRotation: [
-        parameters.rightElbowFlexion,
+        -parameters.rightElbowFlexion,
         -parameters.rightForearmRotation,
         0,
       ],

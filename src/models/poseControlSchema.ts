@@ -77,7 +77,7 @@ export const POSE_CONTROL_SCHEMA = {
 
   leftShoulderFlexion:
     angle(
-      -10,
+      10,
       "左肩 屈曲",
     ),
 
@@ -119,7 +119,7 @@ export const POSE_CONTROL_SCHEMA = {
 
   rightShoulderFlexion:
     angle(
-      -10,
+      10,
       "右肩 屈曲",
     ),
 
