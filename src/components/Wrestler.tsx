@@ -1,4 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import * as THREE from "three";
 import ArticulatedArm from "./ArticulatedArm";
 import GroundedLeg from "./GroundedLeg";
@@ -18,6 +23,11 @@ import {
   createBodyDimensions,
   createMassDistribution,
 } from "../models/bodyModel";
+
+import {
+  calculateFreeFootAnchor,
+  solveGroundedLegPose,
+} from "../utils/legKinematics";
 
 type Point3D = [number, number, number];
 
@@ -191,17 +201,40 @@ export default function Wrestler({
     0,
   ];
 
-  const leftFootAnchor: Point3D = [
-    leftAnkle[0],
-    0,
-    0,
-  ];
+  const initialFootAnchors =
+    useMemo(
+      () => ({
+        left: [
+          leftAnkle[0],
+          0,
+          0,
+        ] as Point3D,
 
-  const rightFootAnchor: Point3D = [
-    rightAnkle[0],
-    0,
-    0,
-  ];
+        right: [
+          rightAnkle[0],
+          0,
+          0,
+        ] as Point3D,
+      }),
+      [
+        leftAnkle[0],
+        rightAnkle[0],
+      ],
+    );
+
+  const [
+    leftFootAnchor,
+    setLeftFootAnchor,
+  ] = useState<Point3D>(
+    initialFootAnchors.left,
+  );
+
+  const [
+    rightFootAnchor,
+    setRightFootAnchor,
+  ] = useState<Point3D>(
+    initialFootAnchors.right,
+  );
 
   const ankleTargetY =
     footHeight +
@@ -487,9 +520,149 @@ export default function Wrestler({
 
   useEffect(() => {
     setPose(initialPose);
+
+    setLeftFootAnchor(
+      initialFootAnchors.left,
+    );
+
+    setRightFootAnchor(
+      initialFootAnchors.right,
+    );
   }, [
     heightCm,
     weightKg,
+  ]);
+
+  const previousGrounding =
+    useRef({
+      left: leftFootGrounded,
+      right: rightFootGrounded,
+    });
+
+  const legGeometry = useMemo(
+    () => ({
+      thighLength:
+        dimensions.thighLength,
+
+      lowerLegLength:
+        dimensions.lowerLegLength,
+
+      footLength:
+        dimensions.footLength,
+
+      footHeight,
+
+      lowerLegRadius,
+    }),
+    [
+      dimensions.thighLength,
+      dimensions.lowerLegLength,
+      dimensions.footLength,
+      footHeight,
+      lowerLegRadius,
+    ],
+  );
+
+  useEffect(() => {
+    const wasGrounded =
+      previousGrounding.current.left;
+
+    if (
+      !wasGrounded &&
+      leftFootGrounded
+    ) {
+      const nextAnchor =
+        calculateFreeFootAnchor(
+          movedLeftHip,
+          pose.leftLeg,
+          legGeometry,
+        );
+
+      setLeftFootAnchor(
+        nextAnchor,
+      );
+    }
+
+    if (
+      wasGrounded &&
+      !leftFootGrounded
+    ) {
+      const solution =
+        solveGroundedLegPose(
+          movedLeftHip,
+          leftFootAnchor,
+          pose.leftLeg,
+          legGeometry,
+          "left",
+        );
+
+      setPose(
+        (currentPose) => ({
+          ...currentPose,
+
+          leftLeg: {
+            ...solution.pose,
+            grounded: false,
+          },
+        }),
+      );
+    }
+
+    previousGrounding.current.left =
+      leftFootGrounded;
+  }, [
+    leftFootGrounded,
+  ]);
+
+  useEffect(() => {
+    const wasGrounded =
+      previousGrounding.current.right;
+
+    if (
+      !wasGrounded &&
+      rightFootGrounded
+    ) {
+      const nextAnchor =
+        calculateFreeFootAnchor(
+          movedRightHip,
+          pose.rightLeg,
+          legGeometry,
+        );
+
+      setRightFootAnchor(
+        nextAnchor,
+      );
+    }
+
+    if (
+      wasGrounded &&
+      !rightFootGrounded
+    ) {
+      const solution =
+        solveGroundedLegPose(
+          movedRightHip,
+          rightFootAnchor,
+          pose.rightLeg,
+          legGeometry,
+          "right",
+        );
+
+      setPose(
+        (currentPose) => ({
+          ...currentPose,
+
+          rightLeg: {
+            ...solution.pose,
+            grounded: false,
+          },
+        }),
+      );
+    }
+
+    previousGrounding.current.right =
+      rightFootGrounded;
+  }, [
+    rightFootGrounded,
   ]);
 
   const updateNeckRotation = (
