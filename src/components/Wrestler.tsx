@@ -43,6 +43,13 @@ import {
   calculateBodyKinematics,
 } from "../utils/bodyKinematics";
 
+import {
+  convexHull,
+  createFootRectangle,
+  distanceToPolygonEdge,
+  isPointInPolygon,
+} from "../utils/supportGeometry";
+
 import CoordinateMismatchOverlay
   from "./CoordinateMismatchOverlay";
 
@@ -958,6 +965,81 @@ export default function Wrestler({
       alignedRootQuaternion,
     ]);
 
+  const supportPolygon =
+    useMemo(
+      () => {
+        if (
+          !supportEnabled ||
+          !supportPlacement
+        ) {
+          return [];
+        }
+
+        const yaw =
+          supportPlacement
+            .targetYawDeg;
+
+        const primaryCorners =
+          createFootRectangle({
+            centerX:
+              supportPlacement.targetX,
+
+            centerZ:
+              supportPlacement.targetZ,
+
+            width:
+              dimensions.footWidth,
+
+            length:
+              dimensions.footLength,
+
+            yawDeg: yaw,
+          });
+
+        if (
+          supportPlacement.mode ===
+            "left" ||
+          supportPlacement.mode ===
+            "right"
+        ) {
+          return primaryCorners;
+        }
+
+        const secondaryCorners =
+          createFootRectangle({
+            centerX:
+              secondaryFootWorld[0],
+
+            centerZ:
+              secondaryFootWorld[2],
+
+            width:
+              dimensions.footWidth,
+
+            length:
+              dimensions.footLength,
+
+            yawDeg: yaw,
+          });
+
+        return convexHull([
+          ...primaryCorners,
+          ...secondaryCorners,
+        ]);
+      },
+      [
+        supportEnabled,
+        supportPlacement?.mode,
+        supportPlacement?.targetX,
+        supportPlacement?.targetZ,
+        supportPlacement?.targetYawDeg,
+        secondaryFootWorld[0],
+        secondaryFootWorld[2],
+        dimensions.footWidth,
+        dimensions.footLength,
+      ],
+    );
+
   const supportBounds =
     useMemo<SupportBounds | null>(
       () => {
@@ -1061,48 +1143,38 @@ export default function Wrestler({
           centerOfMassWorld,
           projectedCenterOfMass,
           supportBounds: null,
+          supportPolygon: [],
           supported: false,
           edgeDistance: 0,
         };
       }
 
-      const insideX =
-        projectedCenterOfMass[0] >=
-          supportBounds.minimumX &&
-        projectedCenterOfMass[0] <=
-          supportBounds.maximumX;
+      const projectedPoint = {
+        x:
+          projectedCenterOfMass[0],
 
-      const insideZ =
-        projectedCenterOfMass[2] >=
-          supportBounds.minimumZ &&
-        projectedCenterOfMass[2] <=
-          supportBounds.maximumZ;
+        z:
+          projectedCenterOfMass[2],
+      };
 
       const supported =
-        insideX && insideZ;
+        isPointInPolygon(
+          projectedPoint,
+          supportPolygon,
+        );
 
       const edgeDistance =
-        supported
-          ? Math.min(
-              projectedCenterOfMass[0] -
-                supportBounds.minimumX,
-
-              supportBounds.maximumX -
-                projectedCenterOfMass[0],
-
-              projectedCenterOfMass[2] -
-                supportBounds.minimumZ,
-
-              supportBounds.maximumZ -
-                projectedCenterOfMass[2],
-            )
-          : 0;
+        distanceToPolygonEdge(
+          projectedPoint,
+          supportPolygon,
+        );
 
       return {
         centerOfMassLocal,
         centerOfMassWorld,
         projectedCenterOfMass,
         supportBounds,
+        supportPolygon,
         supported,
         edgeDistance,
       };
@@ -1111,6 +1183,7 @@ export default function Wrestler({
       centerOfMassWorld,
       projectedCenterOfMass,
       supportBounds,
+      supportPolygon,
     ]);
 
   const previousBalanceSignature =

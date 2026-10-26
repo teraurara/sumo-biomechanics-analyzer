@@ -1,3 +1,6 @@
+import { useMemo } from "react";
+import * as THREE from "three";
+
 import { Line } from "@react-three/drei";
 
 import type {
@@ -30,6 +33,49 @@ export default function BalanceMarker({
   if (!visible || !report) {
     return null;
   }
+
+  const supportShape =
+    useMemo(() => {
+      if (
+        !report ||
+        report.supportPolygon.length <
+          3
+      ) {
+        return null;
+      }
+
+      const shape =
+        new THREE.Shape();
+
+      const first =
+        report.supportPolygon[0];
+
+      shape.moveTo(
+        first.x,
+        first.z,
+      );
+
+      for (
+        let index = 1;
+        index <
+          report.supportPolygon.length;
+        index += 1
+      ) {
+        const point =
+          report.supportPolygon[index];
+
+        shape.lineTo(
+          point.x,
+          point.z,
+        );
+      }
+
+      shape.closePath();
+
+      return shape;
+    }, [
+      report,
+    ]);
 
   const color =
     getStatusColor(report);
@@ -102,57 +148,32 @@ export default function BalanceMarker({
         />
       </mesh>
 
-      {report.supportBounds && (
+      {supportShape && (
         <mesh
-          position={[
-            (
-              report.supportBounds
-                .minimumX +
-              report.supportBounds
-                .maximumX
-            ) / 2,
-
-            projected[1] + 0.004,
-
-            (
-              report.supportBounds
-                .minimumZ +
-              report.supportBounds
-                .maximumZ
-            ) / 2,
-          ]}
           rotation={[
             -Math.PI / 2,
             0,
             0,
           ]}
+          position={[
+            0,
+            projected[1] + 0.004,
+            0,
+          ]}
           renderOrder={29}
         >
-          <planeGeometry
+          <shapeGeometry
             args={[
-              Math.max(
-                report.supportBounds
-                  .maximumX -
-                report.supportBounds
-                  .minimumX,
-                0.02,
-              ),
-
-              Math.max(
-                report.supportBounds
-                  .maximumZ -
-                report.supportBounds
-                  .minimumZ,
-                0.02,
-              ),
+              supportShape,
             ]}
           />
 
           <meshBasicMaterial
             color="#36c6b0"
             transparent
-            opacity={0.18}
+            opacity={0.2}
             depthWrite={false}
+            side={THREE.DoubleSide}
           />
         </mesh>
       )}

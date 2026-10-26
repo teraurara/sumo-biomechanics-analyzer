@@ -18,6 +18,11 @@ export interface BalanceReport {
     | SupportBounds
     | null;
 
+  supportPolygon: Array<{
+    x: number;
+    z: number;
+  }>;
+
   supported: boolean;
   edgeDistance: number;
 }
