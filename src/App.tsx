@@ -280,6 +280,7 @@ export default function App() {
 
   const {
     operationMode,
+    showCoordinateDiagnostics,
   } = useControls(
     "操作",
     {
@@ -290,6 +291,11 @@ export default function App() {
           "関節操作": "joint",
         },
         label: "操作モード",
+      },
+
+      showCoordinateDiagnostics: {
+        value: false,
+        label: "座標差を表示",
       },
 
     },
@@ -549,7 +555,9 @@ pelvisForwardTilt,
 
       <Wrestler
         role="subject"
-        showCoordinateDiagnostics
+        showCoordinateDiagnostics={
+          showCoordinateDiagnostics
+        }
         jointEditEnabled={false}
         controlledPose={
           subjectControlledPose

@@ -852,7 +852,14 @@ export default function Wrestler({
 
   const coordinateComparisons =
     useMemo(
-      () => [
+      () => {
+        if (
+          !showCoordinateDiagnostics
+        ) {
+          return [];
+        }
+
+        return [
         {
           id: "leftKnee",
           label: "左膝",
@@ -912,8 +919,10 @@ export default function Wrestler({
             bodyKinematics
               .joints.rightFoot,
         },
-      ],
+        ];
+      },
       [
+        showCoordinateDiagnostics,
         renderedLeftLeg,
         renderedRightLeg,
         bodyKinematics,
