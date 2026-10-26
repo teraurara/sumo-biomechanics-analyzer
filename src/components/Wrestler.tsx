@@ -247,6 +247,17 @@ export default function Wrestler({
     0,
   ];
 
+  /*
+   * 計算ユーティリティへ渡す度単位の骨盤角度。
+   * Three.jsのrotation propには、下のラジアン値を使用する。
+   */
+  const pelvisRotationDegrees:
+    Point3D = [
+      pelvisForwardTilt,
+      pelvisTwist,
+      pelvisSideTilt,
+    ];
+
   const pelvisRotationRadians:
     Point3D = [
       THREE.MathUtils.degToRad(
@@ -275,9 +286,9 @@ export default function Wrestler({
             ),
           ),
       [
-        pelvisRotationRadians[0],
-        pelvisRotationRadians[1],
-        pelvisRotationRadians[2],
+        pelvisRotationDegrees[0],
+        pelvisRotationDegrees[1],
+        pelvisRotationDegrees[2],
       ],
     );
 
@@ -451,6 +462,7 @@ export default function Wrestler({
       movedLeftHip,
       displayPose.leftLeg,
       supportLegGeometry,
+      pelvisRotationDegrees,
     );
 
   const calculatedRightFoot =
@@ -458,6 +470,7 @@ export default function Wrestler({
       movedRightHip,
       displayPose.rightLeg,
       supportLegGeometry,
+      pelvisRotationDegrees,
     );
 
   const primarySupportFoot =
@@ -759,7 +772,7 @@ export default function Wrestler({
             movedPelvis,
 
           pelvisRotation:
-            pelvisRotationRadians,
+            pelvisRotationDegrees,
 
           footHeight,
           shoulderHalfWidth,
@@ -772,9 +785,9 @@ export default function Wrestler({
         movedPelvis[0],
         movedPelvis[1],
         movedPelvis[2],
-        pelvisRotationRadians[0],
-        pelvisRotationRadians[1],
-        pelvisRotationRadians[2],
+        pelvisRotationDegrees[0],
+        pelvisRotationDegrees[1],
+        pelvisRotationDegrees[2],
         footHeight,
         shoulderHalfWidth,
         hipHalfWidth,
@@ -792,6 +805,8 @@ export default function Wrestler({
       () =>
         calculateRenderedLegJoints({
           hip: movedLeftHip,
+          parentRotation:
+            pelvisRotationDegrees,
           pose:
             displayPose.leftLeg,
           dimensions,
@@ -801,6 +816,9 @@ export default function Wrestler({
         movedLeftHip[0],
         movedLeftHip[1],
         movedLeftHip[2],
+        pelvisRotationDegrees[0],
+        pelvisRotationDegrees[1],
+        pelvisRotationDegrees[2],
         displayPose.leftLeg,
         dimensions,
         footHeight,
@@ -812,6 +830,8 @@ export default function Wrestler({
       () =>
         calculateRenderedLegJoints({
           hip: movedRightHip,
+          parentRotation:
+            pelvisRotationDegrees,
           pose:
             displayPose.rightLeg,
           dimensions,
@@ -821,6 +841,9 @@ export default function Wrestler({
         movedRightHip[0],
         movedRightHip[1],
         movedRightHip[2],
+        pelvisRotationDegrees[0],
+        pelvisRotationDegrees[1],
+        pelvisRotationDegrees[2],
         displayPose.rightLeg,
         dimensions,
         footHeight,
@@ -1419,6 +1442,9 @@ export default function Wrestler({
         role={role}
         side="left"
         hip={movedLeftHip}
+        parentRotation={
+          pelvisRotationRadians
+        }
         grounded={false}
         thighLength={
           dimensions.thighLength
@@ -1449,6 +1475,9 @@ export default function Wrestler({
         role={role}
         side="right"
         hip={movedRightHip}
+        parentRotation={
+          pelvisRotationRadians
+        }
         grounded={false}
         thighLength={
           dimensions.thighLength

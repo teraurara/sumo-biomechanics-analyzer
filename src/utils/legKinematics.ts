@@ -82,14 +82,24 @@ export function calculateFreeFootAnchor(
   hip: Point3D,
   pose: LegPose,
   geometry: LegGeometry,
+  parentRotation: Rotation3D = [
+    0,
+    0,
+    0,
+  ],
 ): Point3D {
   const hipVector =
     new THREE.Vector3(...hip);
 
   const hipQuaternion =
     rotationToQuaternion(
-      pose.hipRotation,
-    );
+      parentRotation,
+    )
+      .multiply(
+        rotationToQuaternion(
+          pose.hipRotation,
+        ),
+      );
 
   const kneeVector =
     hipVector

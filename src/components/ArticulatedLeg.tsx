@@ -15,6 +15,7 @@ import {
   degreesToRadians,
   type LegPose,
   type Point3D,
+  type Rotation3D,
 } from "../models/wrestlerPose";
 
 import {
@@ -26,6 +27,7 @@ interface ArticulatedLegProps {
   role: "subject" | "object";
   side: "left" | "right";
   hip: Point3D;
+  parentRotation?: Rotation3D;
   thighLength: number;
   lowerLegLength: number;
   footLength: number;
@@ -119,6 +121,11 @@ export default function ArticulatedLeg({
   role,
   side,
   hip,
+  parentRotation = [
+    0,
+    0,
+    0,
+  ],
   thighLength,
   lowerLegLength,
   footLength,
@@ -384,6 +391,7 @@ export default function ArticulatedLeg({
     <group
       ref={legRootRef}
       position={hip}
+      rotation={parentRotation}
     >
       <SelectableJoint
         name={hipName}

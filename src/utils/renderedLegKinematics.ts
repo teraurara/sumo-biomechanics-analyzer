@@ -19,6 +19,7 @@ export interface RenderedLegJoints {
 
 interface RenderedLegInput {
   hip: Point3D;
+  parentRotation: Rotation3D;
   pose: LegPose;
   dimensions: BodyDimensions;
   footHeight: number;
@@ -56,6 +57,7 @@ function toPoint(
 
 export function calculateRenderedLegJoints({
   hip,
+  parentRotation,
   pose,
   dimensions,
   footHeight,
@@ -64,16 +66,18 @@ export function calculateRenderedLegJoints({
     new THREE.Vector3(...hip);
 
   /*
-   * ArticulatedLegでは、位置だけがmovedHipとして
-   * 骨盤回転後の座標を受け取る。
-   *
-   * 脚の向きはhipRotationから開始し、
-   * pelvisQuaternionは親回転として与えられていない。
+   * 描画側も解析側も、
+   * 骨盤回転を親回転として股関節へ継承する。
    */
   const hipQuaternion =
     quaternionFromDegrees(
-      pose.hipRotation,
-    );
+      parentRotation,
+    )
+      .multiply(
+        quaternionFromDegrees(
+          pose.hipRotation,
+        ),
+      );
 
   const kneeVector =
     hipVector
