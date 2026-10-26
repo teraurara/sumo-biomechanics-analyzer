@@ -98,14 +98,14 @@ export default function SupportDiagnostics({
       />
 
       <div>
-        主支持足からの左右差：
+        反対足目標とのX誤差：
         {centimeters(
           report.secondaryOffsetX,
         )}
       </div>
 
       <div>
-        主支持足からの前後差：
+        反対足目標とのZ誤差：
         {centimeters(
           report.secondaryOffsetZ,
         )}
@@ -121,7 +121,7 @@ export default function SupportDiagnostics({
               : "#70d8e8",
         }}
       >
-        足間距離：
+        反対足の目標誤差：
         {centimeters(
           report.secondaryDistance,
         )}
@@ -136,9 +136,9 @@ export default function SupportDiagnostics({
           lineHeight: 1.45,
         }}
       >
-        反対足は自動補正されません。
+        反対足は目標位置へ自動補正されません。
         股関節・膝・足首のバーで
-        左右の足位置を調整してください。
+        誤差が小さくなるよう調整してください。
       </p>
     </section>
   );

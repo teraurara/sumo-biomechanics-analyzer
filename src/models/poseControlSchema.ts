@@ -280,4 +280,20 @@ export const POSE_CONTROL_SCHEMA = {
     step: 1,
     label: "支持足 向き",
   },
+
+  secondarySupportFootX: {
+    value: 0.65,
+    min: -2,
+    max: 2,
+    step: 0.01,
+    label: "反対足 目標X m",
+  },
+
+  secondarySupportFootZ: {
+    value: 0,
+    min: -2,
+    max: 2,
+    step: 0.01,
+    label: "反対足 目標Z m",
+  },
 };

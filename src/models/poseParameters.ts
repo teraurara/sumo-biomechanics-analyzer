@@ -58,6 +58,9 @@ export interface PoseParameters {
   supportFootX: number;
   supportFootZ: number;
   supportFootYaw: number;
+
+  secondarySupportFootX: number;
+  secondarySupportFootZ: number;
 }
 
 export const DEFAULT_POSE_PARAMETERS:
@@ -110,6 +113,9 @@ export const DEFAULT_POSE_PARAMETERS:
     supportFootX: 0,
     supportFootZ: 0,
     supportFootYaw: 0,
+
+    secondarySupportFootX: 0.65,
+    secondarySupportFootZ: 0,
   };
 
 export function createPoseFromParameters(

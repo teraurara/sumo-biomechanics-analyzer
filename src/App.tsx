@@ -480,6 +480,27 @@ export default function App() {
         }
       />
 
+      <SupportTargetMarker
+        x={
+          poseParameters
+            .secondarySupportFootX
+        }
+        y={DOHYO_HEIGHT / 2 + 0.016}
+        z={
+          poseParameters
+            .secondarySupportFootZ
+        }
+        yawDeg={
+          poseParameters.supportFootYaw
+        }
+        visible={
+          selectedSupportMode ===
+            "bothLeftPriority" ||
+          selectedSupportMode ===
+            "bothRightPriority"
+        }
+      />
+
 
       <Wrestler
         role="subject"
@@ -499,6 +520,14 @@ export default function App() {
 
           targetYawDeg:
             poseParameters.supportFootYaw,
+
+          secondaryTargetX:
+            poseParameters
+              .secondarySupportFootX,
+
+          secondaryTargetZ:
+            poseParameters
+              .secondarySupportFootZ,
         }}
         onSupportReport={
           setSupportReport

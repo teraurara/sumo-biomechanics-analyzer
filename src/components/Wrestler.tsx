@@ -764,13 +764,25 @@ export default function Wrestler({
   const supportReport =
     useMemo<SupportReport>(
       () => {
+        const secondaryTargetX =
+          supportEnabled
+            ? supportPlacement
+                .secondaryTargetX
+            : 0;
+
+        const secondaryTargetZ =
+          supportEnabled
+            ? supportPlacement
+                .secondaryTargetZ
+            : 0;
+
         const offsetX =
           secondaryFootWorld[0] -
-          primaryFootWorld[0];
+          secondaryTargetX;
 
         const offsetZ =
           secondaryFootWorld[2] -
-          primaryFootWorld[2];
+          secondaryTargetZ;
 
         const primaryFoot =
           !supportEnabled
@@ -803,13 +815,15 @@ export default function Wrestler({
 
           targetPosition: [
             supportEnabled
-              ? supportPlacement.targetX
+              ? supportPlacement
+                  .secondaryTargetX
               : 0,
 
             0,
 
             supportEnabled
-              ? supportPlacement.targetZ
+              ? supportPlacement
+                  .secondaryTargetZ
               : 0,
           ],
 
@@ -831,6 +845,10 @@ export default function Wrestler({
         supportPlacement?.mode,
         supportPlacement?.targetX,
         supportPlacement?.targetZ,
+        supportPlacement
+          ?.secondaryTargetX,
+        supportPlacement
+          ?.secondaryTargetZ,
         calculatedLeftFoot[0],
         calculatedLeftFoot[1],
         calculatedLeftFoot[2],
