@@ -39,6 +39,7 @@ interface WrestlerProps {
   color?: string;
   role?: "subject" | "object";
   jointEditEnabled?: boolean;
+  controlledPose?: WrestlerPose;
   leftFootGrounded?: boolean;
   rightFootGrounded?: boolean;
   pelvisHeightOffset?: number;
@@ -58,6 +59,7 @@ export default function Wrestler({
   color = "#ffffff",
   role = "object",
   jointEditEnabled = false,
+  controlledPose,
   leftFootGrounded = true,
   rightFootGrounded = true,
   pelvisHeightOffset = 0,
@@ -518,6 +520,10 @@ export default function Wrestler({
       initialPose,
     );
 
+  const displayPose =
+    controlledPose ?? pose;
+
+
   useEffect(() => {
     setPose(initialPose);
 
@@ -574,7 +580,7 @@ export default function Wrestler({
       const nextAnchor =
         calculateFreeFootAnchor(
           movedLeftHip,
-          pose.leftLeg,
+          displayPose.leftLeg,
           legGeometry,
         );
 
@@ -591,7 +597,7 @@ export default function Wrestler({
         solveGroundedLegPose(
           movedLeftHip,
           leftFootAnchor,
-          pose.leftLeg,
+          displayPose.leftLeg,
           legGeometry,
           "left",
         );
@@ -625,7 +631,7 @@ export default function Wrestler({
       const nextAnchor =
         calculateFreeFootAnchor(
           movedRightHip,
-          pose.rightLeg,
+          displayPose.rightLeg,
           legGeometry,
         );
 
@@ -642,7 +648,7 @@ export default function Wrestler({
         solveGroundedLegPose(
           movedRightHip,
           rightFootAnchor,
-          pose.rightLeg,
+          displayPose.rightLeg,
           legGeometry,
           "right",
         );
@@ -771,11 +777,11 @@ export default function Wrestler({
           }
           role={role}
           rotation={[
-            pose.spine
+            displayPose.spine
               .lowerRotation[0],
-            pose.spine
+            displayPose.spine
               .lowerRotation[1],
-            pose.spine
+            displayPose.spine
               .lowerRotation[2] +
               lowerSpineSideBend,
           ]}
@@ -805,11 +811,11 @@ export default function Wrestler({
             }
             role={role}
             rotation={[
-              pose.spine
+              displayPose.spine
                 .upperRotation[0],
-              pose.spine
+              displayPose.spine
                 .upperRotation[1],
-              pose.spine
+              displayPose.spine
                 .upperRotation[2] +
                 upperSpineSideBend,
             ]}
@@ -887,7 +893,7 @@ export default function Wrestler({
         jointEditEnabled={
           jointEditEnabled
         }
-        pose={pose.leftArm}
+        pose={displayPose.leftArm}
         onSelect={selectJoint}
         onPoseChange={(armPose) =>
           updateArmPose(
@@ -921,7 +927,7 @@ export default function Wrestler({
         jointEditEnabled={
           jointEditEnabled
         }
-        pose={pose.rightArm}
+        pose={displayPose.rightArm}
         onSelect={selectJoint}
         onPoseChange={(armPose) =>
           updateArmPose(
@@ -961,7 +967,7 @@ export default function Wrestler({
                 }
                 role={role}
                 rotation={
-                  pose.spine.neckRotation
+                  displayPose.spine.neckRotation
                 }
                 onSelect={selectJoint}
                 onRotationChange={
@@ -1049,7 +1055,7 @@ export default function Wrestler({
             jointEditEnabled={
               jointEditEnabled
             }
-            pose={pose.leftLeg}
+            pose={displayPose.leftLeg}
             onSelect={selectJoint}
             onPoseChange={(legPose) =>
               updateLegPose(
@@ -1114,7 +1120,7 @@ export default function Wrestler({
             jointEditEnabled={
               jointEditEnabled
             }
-            pose={pose.rightLeg}
+            pose={displayPose.rightLeg}
             onSelect={selectJoint}
             onPoseChange={(legPose) =>
               updateLegPose(

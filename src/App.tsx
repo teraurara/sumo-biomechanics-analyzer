@@ -4,6 +4,19 @@ import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import Wrestler from "./components/Wrestler";
 import { useControls } from "leva";
+import {
+  DEFAULT_POSE_PARAMETERS,
+  createPoseFromParameters,
+  type PoseParameters,
+} from "./models/poseParameters";
+
+import {
+  POSE_CONTROL_SCHEMA,
+} from "./models/poseControlSchema";
+
+import {
+  createDefaultWrestlerPose,
+} from "./models/wrestlerPose";
 
 const DOHYO_DIAMETER = 4.55;
 const DOHYO_RADIUS = DOHYO_DIAMETER / 2;
@@ -185,6 +198,48 @@ function Ground() {
 }
 
 export default function App() {
+  const poseParameters =
+    useControls(
+      "関節パラメータ",
+      POSE_CONTROL_SCHEMA,
+    ) as unknown as
+      PoseParameters;
+
+  const subjectBasePose =
+    useMemo(
+      () =>
+        createDefaultWrestlerPose({
+          leftFootTarget: [
+            0,
+            0,
+            0,
+          ],
+
+          rightFootTarget: [
+            0,
+            0,
+            0,
+          ],
+        }),
+      [],
+    );
+
+  const subjectControlledPose =
+    useMemo(
+      () =>
+        createPoseFromParameters(
+          {
+            ...DEFAULT_POSE_PARAMETERS,
+            ...poseParameters,
+          },
+          subjectBasePose,
+        ),
+      [
+        poseParameters,
+        subjectBasePose,
+      ],
+    );
+
   const {
     operationMode,
   } = useControls(
@@ -356,7 +411,10 @@ export default function App() {
 
       <Wrestler
         role="subject"
-        jointEditEnabled={operationMode === "joint"}
+        jointEditEnabled={false}
+        controlledPose={
+          subjectControlledPose
+        }
         position={[-0.85, DOHYO_HEIGHT / 2, 0]}
         rotation={[0, Math.PI / 2, 0]}
         heightCm={subjectHeightCm}
