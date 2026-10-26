@@ -22,6 +22,11 @@ export interface BodyKinematics {
   totalMass: number;
   centerOfMass: Point3D;
 
+  orientations: {
+    leftFootYawDeg: number;
+    rightFootYawDeg: number;
+  };
+
   joints: {
     pelvis: Point3D;
     lowerSpine: Point3D;
@@ -289,6 +294,8 @@ function calculateLeg(
     knee,
     ankle,
     foot,
+    footQuaternion:
+      ankleQuaternion.clone(),
 
     thighCenter:
       pointOnSegment(
@@ -665,10 +672,34 @@ export function calculateBodyKinematics({
           0,
         ];
 
+  const leftFootEuler =
+    new THREE.Euler().setFromQuaternion(
+      leftLeg.footQuaternion,
+      "XYZ",
+    );
+
+  const rightFootEuler =
+    new THREE.Euler().setFromQuaternion(
+      rightLeg.footQuaternion,
+      "XYZ",
+    );
+
   return {
     segmentCenters,
     totalMass,
     centerOfMass,
+
+    orientations: {
+      leftFootYawDeg:
+        THREE.MathUtils.radToDeg(
+          leftFootEuler.y,
+        ),
+
+      rightFootYawDeg:
+        THREE.MathUtils.radToDeg(
+          rightFootEuler.y,
+        ),
+    },
 
     joints: {
       pelvis:

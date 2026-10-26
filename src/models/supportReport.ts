@@ -19,4 +19,8 @@ export interface SupportReport {
   secondaryOffsetX: number;
   secondaryOffsetZ: number;
   secondaryDistance: number;
+
+  secondaryActualYawDeg: number;
+  secondaryTargetYawDeg: number;
+  secondaryYawErrorDeg: number;
 }

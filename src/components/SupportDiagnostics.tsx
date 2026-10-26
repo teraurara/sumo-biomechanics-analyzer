@@ -127,6 +127,28 @@ export default function SupportDiagnostics({
         )}
       </div>
 
+      <div
+        style={{
+          marginTop: 6,
+          color:
+            Math.abs(
+              report
+                .secondaryYawErrorDeg,
+            ) > 15
+              ? "#ff7777"
+              : Math.abs(
+                    report
+                      .secondaryYawErrorDeg,
+                  ) > 5
+                ? "#ffd84d"
+                : "#70e0a0",
+        }}
+      >
+        反対足の方向誤差：
+        {report.secondaryYawErrorDeg
+          .toFixed(1)}°
+      </div>
+
       <p
         style={{
           margin:

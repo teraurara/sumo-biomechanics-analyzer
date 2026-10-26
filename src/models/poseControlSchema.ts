@@ -296,4 +296,12 @@ export const POSE_CONTROL_SCHEMA = {
     step: 0.01,
     label: "反対足 目標Z m",
   },
+
+  secondarySupportFootYaw: {
+    value: 0,
+    min: -180,
+    max: 180,
+    step: 1,
+    label: "反対足 向き deg",
+  },
 };

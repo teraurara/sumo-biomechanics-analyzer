@@ -59,6 +59,17 @@ import {
 
 type Point3D = [number, number, number];
 
+function normalizeAngleDifference(
+  angleDeg: number,
+): number {
+  return (
+    (
+      angleDeg + 180
+    ) % 360 +
+    360
+  ) % 360 - 180;
+}
+
 interface WrestlerProps {
   position?: Point3D;
   rotation?: Point3D;
@@ -597,176 +608,6 @@ export default function Wrestler({
           0,
         ];
 
-  const supportReport =
-    useMemo<SupportReport>(
-      () => {
-        const secondaryTargetX =
-          supportEnabled
-            ? supportPlacement
-                .secondaryTargetX
-            : 0;
-
-        const secondaryTargetZ =
-          supportEnabled
-            ? supportPlacement
-                .secondaryTargetZ
-            : 0;
-
-        const offsetX =
-          secondaryFootWorld[0] -
-          secondaryTargetX;
-
-        const offsetZ =
-          secondaryFootWorld[2] -
-          secondaryTargetZ;
-
-        const primaryFoot =
-          !supportEnabled
-            ? "none"
-            : supportPlacement.mode ===
-                "right" ||
-              supportPlacement.mode ===
-                "bothRightPriority"
-              ? "right"
-              : "left";
-
-        return {
-          primaryFoot,
-
-          calculatedLeftFoot: [
-            ...calculatedLeftFoot,
-          ],
-
-          calculatedRightFoot: [
-            ...calculatedRightFoot,
-          ],
-
-          primaryFootWorld: [
-            ...primaryFootWorld,
-          ],
-
-          secondaryFootWorld: [
-            ...secondaryFootWorld,
-          ],
-
-          targetPosition: [
-            supportEnabled
-              ? supportPlacement
-                  .secondaryTargetX
-              : 0,
-
-            0,
-
-            supportEnabled
-              ? supportPlacement
-                  .secondaryTargetZ
-              : 0,
-          ],
-
-          secondaryOffsetX:
-            offsetX,
-
-          secondaryOffsetZ:
-            offsetZ,
-
-          secondaryDistance:
-            Math.sqrt(
-              offsetX * offsetX +
-              offsetZ * offsetZ,
-            ),
-        };
-      },
-      [
-        supportEnabled,
-        supportPlacement?.mode,
-        supportPlacement?.targetX,
-        supportPlacement?.targetZ,
-        supportPlacement
-          ?.secondaryTargetX,
-        supportPlacement
-          ?.secondaryTargetZ,
-        calculatedLeftFoot[0],
-        calculatedLeftFoot[1],
-        calculatedLeftFoot[2],
-        calculatedRightFoot[0],
-        calculatedRightFoot[1],
-        calculatedRightFoot[2],
-        secondaryFootWorld[0],
-        secondaryFootWorld[1],
-        secondaryFootWorld[2],
-        primaryFootWorld[0],
-        primaryFootWorld[1],
-        primaryFootWorld[2],
-      ],
-    );
-
-  const previousSupportSignature =
-    useRef<string>("");
-
-  useEffect(() => {
-    if (
-      !supportEnabled ||
-      !onSupportReport
-    ) {
-      previousSupportSignature.current =
-        "";
-
-      return;
-    }
-
-    const signature = [
-      supportReport.primaryFoot,
-      supportReport
-        .primaryFootWorld[0],
-      supportReport
-        .primaryFootWorld[1],
-      supportReport
-        .primaryFootWorld[2],
-      supportReport
-        .secondaryFootWorld[0],
-      supportReport
-        .secondaryFootWorld[1],
-      supportReport
-        .secondaryFootWorld[2],
-      supportReport
-        .targetPosition[0],
-      supportReport
-        .targetPosition[1],
-      supportReport
-        .targetPosition[2],
-      supportReport
-        .secondaryOffsetX,
-      supportReport
-        .secondaryOffsetZ,
-      supportReport
-        .secondaryDistance,
-    ]
-      .map((value) =>
-        typeof value === "number"
-          ? value.toFixed(6)
-          : value,
-      )
-      .join("|");
-
-    if (
-      signature ===
-      previousSupportSignature.current
-    ) {
-      return;
-    }
-
-    previousSupportSignature.current =
-      signature;
-
-    onSupportReport(
-      supportReport,
-    );
-  }, [
-    supportEnabled,
-    supportReport,
-    onSupportReport,
-  ]);
-
   const bodyKinematics =
     useMemo(
       () =>
@@ -936,6 +777,225 @@ export default function Wrestler({
       ],
     );
 
+
+  const supportReport =
+    useMemo<SupportReport>(
+      () => {
+        const secondaryTargetX =
+          supportEnabled
+            ? supportPlacement
+                .secondaryTargetX
+            : 0;
+
+        const secondaryTargetZ =
+          supportEnabled
+            ? supportPlacement
+                .secondaryTargetZ
+            : 0;
+
+        const offsetX =
+          secondaryFootWorld[0] -
+          secondaryTargetX;
+
+        const offsetZ =
+          secondaryFootWorld[2] -
+          secondaryTargetZ;
+
+        const primaryFoot =
+          !supportEnabled
+            ? "none"
+            : supportPlacement.mode ===
+                "right" ||
+              supportPlacement.mode ===
+                "bothRightPriority"
+              ? "right"
+              : "left";
+
+        return {
+          primaryFoot,
+
+          calculatedLeftFoot: [
+            ...calculatedLeftFoot,
+          ],
+
+          calculatedRightFoot: [
+            ...calculatedRightFoot,
+          ],
+
+          primaryFootWorld: [
+            ...primaryFootWorld,
+          ],
+
+          secondaryFootWorld: [
+            ...secondaryFootWorld,
+          ],
+
+          targetPosition: [
+            supportEnabled
+              ? supportPlacement
+                  .secondaryTargetX
+              : 0,
+
+            0,
+
+            supportEnabled
+              ? supportPlacement
+                  .secondaryTargetZ
+              : 0,
+          ],
+
+          secondaryOffsetX:
+            offsetX,
+
+          secondaryOffsetZ:
+            offsetZ,
+
+          secondaryDistance:
+            Math.sqrt(
+              offsetX * offsetX +
+              offsetZ * offsetZ,
+            ),
+
+          secondaryActualYawDeg:
+            supportPlacement?.mode ===
+              "bothRightPriority"
+              ? bodyKinematics
+                  .orientations
+                  .leftFootYawDeg
+              : bodyKinematics
+                  .orientations
+                  .rightFootYawDeg,
+
+          secondaryTargetYawDeg:
+            supportPlacement
+              ?.secondaryTargetYawDeg ??
+            0,
+
+          secondaryYawErrorDeg:
+            normalizeAngleDifference(
+              (
+                supportPlacement?.mode ===
+                  "bothRightPriority"
+                  ? bodyKinematics
+                      .orientations
+                      .leftFootYawDeg
+                  : bodyKinematics
+                      .orientations
+                      .rightFootYawDeg
+              ) -
+                (
+                  supportPlacement
+                    ?.secondaryTargetYawDeg ??
+                  0
+                ),
+            ),
+        };
+      },
+      [
+        supportEnabled,
+        supportPlacement?.mode,
+        supportPlacement?.targetX,
+        supportPlacement?.targetZ,
+        supportPlacement
+          ?.secondaryTargetX,
+        supportPlacement
+          ?.secondaryTargetZ,
+        calculatedLeftFoot[0],
+        calculatedLeftFoot[1],
+        calculatedLeftFoot[2],
+        calculatedRightFoot[0],
+        calculatedRightFoot[1],
+        calculatedRightFoot[2],
+        secondaryFootWorld[0],
+        secondaryFootWorld[1],
+        secondaryFootWorld[2],
+        primaryFootWorld[0],
+        primaryFootWorld[1],
+        primaryFootWorld[2],
+        bodyKinematics
+          .orientations
+          .leftFootYawDeg,
+        bodyKinematics
+          .orientations
+          .rightFootYawDeg,
+        supportPlacement
+          ?.secondaryTargetYawDeg,
+      ],
+    );
+
+  const previousSupportSignature =
+    useRef<string>("");
+
+  useEffect(() => {
+    if (
+      !supportEnabled ||
+      !onSupportReport
+    ) {
+      previousSupportSignature.current =
+        "";
+
+      return;
+    }
+
+    const signature = [
+      supportReport.primaryFoot,
+      supportReport
+        .primaryFootWorld[0],
+      supportReport
+        .primaryFootWorld[1],
+      supportReport
+        .primaryFootWorld[2],
+      supportReport
+        .secondaryFootWorld[0],
+      supportReport
+        .secondaryFootWorld[1],
+      supportReport
+        .secondaryFootWorld[2],
+      supportReport
+        .targetPosition[0],
+      supportReport
+        .targetPosition[1],
+      supportReport
+        .targetPosition[2],
+      supportReport
+        .secondaryOffsetX,
+      supportReport
+        .secondaryOffsetZ,
+      supportReport
+        .secondaryDistance,
+      supportReport
+        .secondaryActualYawDeg,
+      supportReport
+        .secondaryTargetYawDeg,
+      supportReport
+        .secondaryYawErrorDeg,
+    ]
+      .map((value) =>
+        typeof value === "number"
+          ? value.toFixed(6)
+          : value,
+      )
+      .join("|");
+
+    if (
+      signature ===
+      previousSupportSignature.current
+    ) {
+      return;
+    }
+
+    previousSupportSignature.current =
+      signature;
+
+    onSupportReport(
+      supportReport,
+    );
+  }, [
+    supportEnabled,
+    supportReport,
+    onSupportReport,
+  ]);
+
   const centerOfMassWorld =
     useMemo<Point3D>(() => {
       const worldPoint =
@@ -975,9 +1035,13 @@ export default function Wrestler({
           return [];
         }
 
-        const yaw =
+        const primaryYaw =
           supportPlacement
             .targetYawDeg;
+
+        const secondaryYaw =
+          supportPlacement
+            .secondaryTargetYawDeg;
 
         const primaryCorners =
           createFootRectangle({
@@ -993,7 +1057,7 @@ export default function Wrestler({
             length:
               dimensions.footLength,
 
-            yawDeg: yaw,
+            yawDeg: primaryYaw,
           });
 
         if (
@@ -1019,7 +1083,8 @@ export default function Wrestler({
             length:
               dimensions.footLength,
 
-            yawDeg: yaw,
+            yawDeg:
+              secondaryYaw,
           });
 
         return convexHull([
@@ -1033,6 +1098,8 @@ export default function Wrestler({
         supportPlacement?.targetX,
         supportPlacement?.targetZ,
         supportPlacement?.targetYawDeg,
+        supportPlacement
+          ?.secondaryTargetYawDeg,
         secondaryFootWorld[0],
         secondaryFootWorld[2],
         dimensions.footWidth,

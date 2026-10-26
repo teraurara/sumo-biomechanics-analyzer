@@ -14,4 +14,5 @@ export interface SupportPlacement {
 
   secondaryTargetX: number;
   secondaryTargetZ: number;
+  secondaryTargetYawDeg: number;
 }

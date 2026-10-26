@@ -542,7 +542,8 @@ pelvisForwardTilt,
             .secondarySupportFootZ
         }
         yawDeg={
-          poseParameters.supportFootYaw
+          poseParameters
+            .secondarySupportFootYaw
         }
         visible={
           selectedSupportMode ===
@@ -582,6 +583,10 @@ pelvisForwardTilt,
           secondaryTargetZ:
             poseParameters
               .secondarySupportFootZ,
+
+          secondaryTargetYawDeg:
+            poseParameters
+              .secondarySupportFootYaw,
         }}
         onSupportReport={
           setSupportReport
