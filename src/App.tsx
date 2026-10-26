@@ -9,6 +9,7 @@ import Wrestler from "./components/Wrestler";
 import SelectedJointPanel from "./components/SelectedJointPanel";
 import SupportTargetMarker from "./components/SupportTargetMarker";
 import SupportDiagnostics from "./components/SupportDiagnostics";
+import SupportErrorMarker from "./components/SupportErrorMarker";
 import { useControls } from "leva";
 import {
   DEFAULT_POSE_PARAMETERS,
@@ -467,6 +468,20 @@ export default function App() {
       <Ground />
 
       <Dohyo />
+
+      <SupportErrorMarker
+        report={supportReport}
+        visible={
+          selectedSupportMode ===
+            "bothLeftPriority" ||
+          selectedSupportMode ===
+            "bothRightPriority"
+        }
+        surfaceY={
+          DOHYO_HEIGHT / 2 +
+          0.025
+        }
+      />
 
       <SupportTargetMarker
         x={poseParameters.supportFootX}
