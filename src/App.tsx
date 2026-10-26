@@ -22,6 +22,10 @@ import {
   createDefaultWrestlerPose,
 } from "./models/wrestlerPose";
 
+import type {
+  SupportMode,
+} from "./models/supportPlacement";
+
 const DOHYO_DIAMETER = 4.55;
 const DOHYO_RADIUS = DOHYO_DIAMETER / 2;
 const DOHYO_HEIGHT = 0.2;
@@ -399,6 +403,9 @@ export default function App() {
     },
   );
 
+  const selectedSupportMode =
+    poseParameters.supportMode as SupportMode;
+
   return (
     <>
       <SelectedJointPanel
@@ -445,6 +452,19 @@ export default function App() {
         controlledPose={
           subjectControlledPose
         }
+        supportPlacement={{
+          mode:
+            selectedSupportMode,
+
+          targetX:
+            poseParameters.supportFootX,
+
+          targetZ:
+            poseParameters.supportFootZ,
+
+          targetYawDeg:
+            poseParameters.supportFootYaw,
+        }}
         onJointSelect={
           setSelectedJoint
         }

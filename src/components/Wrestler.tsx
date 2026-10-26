@@ -1,12 +1,10 @@
 import {
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import * as THREE from "three";
 import ArticulatedArm from "./ArticulatedArm";
-import GroundedLeg from "./GroundedLeg";
 import ArticulatedLeg from "./ArticulatedLeg";
 import SpineControl from "./SpineControl";
 import ShoulderGirdle from "./ShoulderGirdle";
@@ -14,7 +12,6 @@ import NeckControl from "./NeckControl";
 import {
   createDefaultWrestlerPose,
   type ArmPose,
-  type LegPose,
   type Rotation3D,
   type WrestlerPose,
 } from "../models/wrestlerPose";
@@ -24,9 +21,12 @@ import {
   createMassDistribution,
 } from "../models/bodyModel";
 
+import type {
+  SupportPlacement,
+} from "../models/supportPlacement";
+
 import {
   calculateFreeFootAnchor,
-  solveGroundedLegPose,
 } from "../utils/legKinematics";
 
 type Point3D = [number, number, number];
@@ -40,6 +40,7 @@ interface WrestlerProps {
   role?: "subject" | "object";
   jointEditEnabled?: boolean;
   controlledPose?: WrestlerPose;
+  supportPlacement?: SupportPlacement;
   onJointSelect?: (jointName: string) => void;
   leftFootGrounded?: boolean;
   rightFootGrounded?: boolean;
@@ -61,6 +62,7 @@ export default function Wrestler({
   role = "object",
   jointEditEnabled = false,
   controlledPose,
+  supportPlacement,
   onJointSelect,
   leftFootGrounded = true,
   rightFootGrounded = true,
@@ -542,138 +544,6 @@ export default function Wrestler({
     weightKg,
   ]);
 
-  const previousGrounding =
-    useRef({
-      left: leftFootGrounded,
-      right: rightFootGrounded,
-    });
-
-  const legGeometry = useMemo(
-    () => ({
-      thighLength:
-        dimensions.thighLength,
-
-      lowerLegLength:
-        dimensions.lowerLegLength,
-
-      footLength:
-        dimensions.footLength,
-
-      footHeight,
-
-      lowerLegRadius,
-    }),
-    [
-      dimensions.thighLength,
-      dimensions.lowerLegLength,
-      dimensions.footLength,
-      footHeight,
-      lowerLegRadius,
-    ],
-  );
-
-  useEffect(() => {
-    const wasGrounded =
-      previousGrounding.current.left;
-
-    if (
-      !wasGrounded &&
-      leftFootGrounded
-    ) {
-      const nextAnchor =
-        calculateFreeFootAnchor(
-          movedLeftHip,
-          displayPose.leftLeg,
-          legGeometry,
-        );
-
-      setLeftFootAnchor(
-        nextAnchor,
-      );
-    }
-
-    if (
-      wasGrounded &&
-      !leftFootGrounded
-    ) {
-      const solution =
-        solveGroundedLegPose(
-          movedLeftHip,
-          leftFootAnchor,
-          displayPose.leftLeg,
-          legGeometry,
-          "left",
-        );
-
-      setPose(
-        (currentPose) => ({
-          ...currentPose,
-
-          leftLeg: {
-            ...solution.pose,
-            grounded: false,
-          },
-        }),
-      );
-    }
-
-    previousGrounding.current.left =
-      leftFootGrounded;
-  }, [
-    leftFootGrounded,
-  ]);
-
-  useEffect(() => {
-    const wasGrounded =
-      previousGrounding.current.right;
-
-    if (
-      !wasGrounded &&
-      rightFootGrounded
-    ) {
-      const nextAnchor =
-        calculateFreeFootAnchor(
-          movedRightHip,
-          displayPose.rightLeg,
-          legGeometry,
-        );
-
-      setRightFootAnchor(
-        nextAnchor,
-      );
-    }
-
-    if (
-      wasGrounded &&
-      !rightFootGrounded
-    ) {
-      const solution =
-        solveGroundedLegPose(
-          movedRightHip,
-          rightFootAnchor,
-          displayPose.rightLeg,
-          legGeometry,
-          "right",
-        );
-
-      setPose(
-        (currentPose) => ({
-          ...currentPose,
-
-          rightLeg: {
-            ...solution.pose,
-            grounded: false,
-          },
-        }),
-      );
-    }
-
-    previousGrounding.current.right =
-      rightFootGrounded;
-  }, [
-    rightFootGrounded,
-  ]);
-
   const updateNeckRotation = (
     rotationValue: Rotation3D,
   ) => {
@@ -710,25 +580,6 @@ export default function Wrestler({
     }));
   };
 
-  const updateLegPose = (
-    side: "left" | "right",
-    legPose: LegPose,
-  ) => {
-    setPose((currentPose) => {
-      if (side === "left") {
-        return {
-          ...currentPose,
-          leftLeg: legPose,
-        };
-      }
-
-      return {
-        ...currentPose,
-        rightLeg: legPose,
-      };
-    });
-  };
-
   const updateArmPose = (
     side: "left" | "right",
     armPose: ArmPose,
@@ -748,10 +599,153 @@ export default function Wrestler({
     });
   };
 
+  const supportLegGeometry =
+    useMemo(
+      () => ({
+        thighLength:
+          dimensions.thighLength,
+
+        lowerLegLength:
+          dimensions.lowerLegLength,
+
+        footLength:
+          dimensions.footLength,
+
+        footHeight,
+
+        lowerLegRadius,
+      }),
+      [
+        dimensions.thighLength,
+        dimensions.lowerLegLength,
+        dimensions.footLength,
+        footHeight,
+        lowerLegRadius,
+      ],
+    );
+
+  const calculatedLeftFoot =
+    calculateFreeFootAnchor(
+      movedLeftHip,
+      displayPose.leftLeg,
+      supportLegGeometry,
+    );
+
+  const calculatedRightFoot =
+    calculateFreeFootAnchor(
+      movedRightHip,
+      displayPose.rightLeg,
+      supportLegGeometry,
+    );
+
+  const primarySupportFoot =
+    supportPlacement?.mode === "right" ||
+    supportPlacement?.mode ===
+      "bothRightPriority"
+      ? calculatedRightFoot
+      : calculatedLeftFoot;
+
+  const supportEnabled =
+    supportPlacement !== undefined &&
+    supportPlacement.mode !== "none";
+
+  const supportYaw =
+    supportEnabled
+      ? THREE.MathUtils.degToRad(
+          supportPlacement.targetYawDeg,
+        )
+      : 0;
+
+  const alignedRotation: Point3D = [
+    rotation[0],
+    rotation[1] + supportYaw,
+    rotation[2],
+  ];
+
+  const alignedRootQuaternion =
+    useMemo(
+      () =>
+        new THREE.Quaternion()
+          .setFromEuler(
+            new THREE.Euler(
+              alignedRotation[0],
+              alignedRotation[1],
+              alignedRotation[2],
+              "XYZ",
+            ),
+          ),
+      [
+        alignedRotation[0],
+        alignedRotation[1],
+        alignedRotation[2],
+      ],
+    );
+
+  const rotatedPrimaryFoot =
+    new THREE.Vector3(
+      ...primarySupportFoot,
+    ).applyQuaternion(
+      alignedRootQuaternion,
+    );
+
+  const alignedPosition: Point3D =
+    supportEnabled
+      ? [
+          supportPlacement.targetX -
+            rotatedPrimaryFoot.x,
+
+          position[1] -
+            rotatedPrimaryFoot.y,
+
+          supportPlacement.targetZ -
+            rotatedPrimaryFoot.z,
+        ]
+      : position;
+
+  const secondarySupportFoot =
+    supportPlacement?.mode ===
+      "bothRightPriority"
+      ? calculatedLeftFoot
+      : calculatedRightFoot;
+
+  const rotatedSecondaryFoot =
+    new THREE.Vector3(
+      ...secondarySupportFoot,
+    ).applyQuaternion(
+      alignedRootQuaternion,
+    );
+
+  const secondaryFootWorld: Point3D = [
+    alignedPosition[0] +
+      rotatedSecondaryFoot.x,
+
+    alignedPosition[1] +
+      rotatedSecondaryFoot.y,
+
+    alignedPosition[2] +
+      rotatedSecondaryFoot.z,
+  ];
+
+  const secondaryFootError =
+    supportEnabled
+      ? Math.sqrt(
+          Math.pow(
+            secondaryFootWorld[0] -
+              supportPlacement.targetX,
+            2,
+          ) +
+          Math.pow(
+            secondaryFootWorld[2] -
+              supportPlacement.targetZ,
+            2,
+          ),
+        )
+      : 0;
+
   return (
     <group
-      position={position}
-      rotation={rotation}
+      position={alignedPosition}
+      rotation={alignedRotation}
       userData={{
         role,
         profile: {
@@ -760,6 +754,13 @@ export default function Wrestler({
         },
         dimensions,
         masses,
+        supportPlacement: {
+          config: supportPlacement,
+          calculatedLeftFoot,
+          calculatedRightFoot,
+          secondaryFootWorld,
+          secondaryFootError,
+        },
       }}
     >
       <group
@@ -1003,135 +1004,65 @@ export default function Wrestler({
 
 
 
-      {leftFootGrounded ? (
-        <GroundedLeg
-          hip={movedLeftHip}
-          footAnchor={
-            leftFootAnchor
-          }
-          thighLength={
-            dimensions.thighLength
-          }
-          lowerLegLength={
-            dimensions.lowerLegLength
-          }
-          footLength={
-            dimensions.footLength
-          }
-          footWidth={
-            dimensions.footWidth
-          }
-          footHeight={footHeight}
-          thighRadius={thighRadius}
-          lowerLegRadius={
-            lowerLegRadius
-          }
-          color="#70d8e8"
-          side="left"
-        />      ) : (
-          <ArticulatedLeg
-            role={role}
-            side="left"
-            hip={movedLeftHip}
-            grounded={false}
-            thighLength={
-              dimensions.thighLength
-            }
-            lowerLegLength={
-              dimensions.lowerLegLength
-            }
-            footLength={
-              dimensions.footLength
-            }
-            footWidth={
-              dimensions.footWidth
-            }
-            footHeight={footHeight}
-            thighRadius={thighRadius}
-            lowerLegRadius={
-              lowerLegRadius
-            }
-            color={color}
-            selectedJoint={
-              selectedJoint
-            }
-            jointEditEnabled={
-              jointEditEnabled
-            }
-            pose={displayPose.leftLeg}
-            onSelect={selectJoint}
-            onPoseChange={(legPose) =>
-              updateLegPose(
-                "left",
-                legPose,
-              )
-            }
-          />      )}
+      <ArticulatedLeg
+        role={role}
+        side="left"
+        hip={movedLeftHip}
+        grounded={false}
+        thighLength={
+          dimensions.thighLength
+        }
+        lowerLegLength={
+          dimensions.lowerLegLength
+        }
+        footLength={
+          dimensions.footLength
+        }
+        footWidth={
+          dimensions.footWidth
+        }
+        footHeight={footHeight}
+        thighRadius={thighRadius}
+        lowerLegRadius={
+          lowerLegRadius
+        }
+        color={color}
+        selectedJoint={selectedJoint}
+        jointEditEnabled={false}
+        pose={displayPose.leftLeg}
+        onSelect={selectJoint}
+        onPoseChange={() => {}}
+      />
 
-      {rightFootGrounded ? (
-        <GroundedLeg
-          hip={movedRightHip}
-          footAnchor={
-            rightFootAnchor
-          }
-          thighLength={
-            dimensions.thighLength
-          }
-          lowerLegLength={
-            dimensions.lowerLegLength
-          }
-          footLength={
-            dimensions.footLength
-          }
-          footWidth={
-            dimensions.footWidth
-          }
-          footHeight={footHeight}
-          thighRadius={thighRadius}
-          lowerLegRadius={
-            lowerLegRadius
-          }
-          color="#70d8e8"
-          side="right"
-        />      ) : (
-          <ArticulatedLeg
-            role={role}
-            side="right"
-            hip={movedRightHip}
-            grounded={false}
-            thighLength={
-              dimensions.thighLength
-            }
-            lowerLegLength={
-              dimensions.lowerLegLength
-            }
-            footLength={
-              dimensions.footLength
-            }
-            footWidth={
-              dimensions.footWidth
-            }
-            footHeight={footHeight}
-            thighRadius={thighRadius}
-            lowerLegRadius={
-              lowerLegRadius
-            }
-            color={color}
-            selectedJoint={
-              selectedJoint
-            }
-            jointEditEnabled={
-              jointEditEnabled
-            }
-            pose={displayPose.rightLeg}
-            onSelect={selectJoint}
-            onPoseChange={(legPose) =>
-              updateLegPose(
-                "right",
-                legPose,
-              )
-            }
-          />      )}
+      <ArticulatedLeg
+        role={role}
+        side="right"
+        hip={movedRightHip}
+        grounded={false}
+        thighLength={
+          dimensions.thighLength
+        }
+        lowerLegLength={
+          dimensions.lowerLegLength
+        }
+        footLength={
+          dimensions.footLength
+        }
+        footWidth={
+          dimensions.footWidth
+        }
+        footHeight={footHeight}
+        thighRadius={thighRadius}
+        lowerLegRadius={
+          lowerLegRadius
+        }
+        color={color}
+        selectedJoint={selectedJoint}
+        jointEditEnabled={false}
+        pose={displayPose.rightLeg}
+        onSelect={selectJoint}
+        onPoseChange={() => {}}
+      />
     </group>
   );
 }
