@@ -7,6 +7,7 @@ import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import Wrestler from "./components/Wrestler";
 import SelectedJointPanel from "./components/SelectedJointPanel";
+import SupportTargetMarker from "./components/SupportTargetMarker";
 import { useControls } from "leva";
 import {
   DEFAULT_POSE_PARAMETERS,
@@ -444,6 +445,18 @@ export default function App() {
       <Ground />
 
       <Dohyo />
+
+      <SupportTargetMarker
+        x={poseParameters.supportFootX}
+        y={DOHYO_HEIGHT / 2 + 0.012}
+        z={poseParameters.supportFootZ}
+        yawDeg={
+          poseParameters.supportFootYaw
+        }
+        visible={
+          selectedSupportMode !== "none"
+        }
+      />
 
 
       <Wrestler
