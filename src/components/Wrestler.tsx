@@ -579,6 +579,42 @@ export default function Wrestler({
       rotatedSecondaryFoot.z,
   ];
 
+  const rotatedLeftFoot =
+    new THREE.Vector3(
+      ...calculatedLeftFoot,
+    ).applyQuaternion(
+      alignedRootQuaternion,
+    );
+
+  const rotatedRightFoot =
+    new THREE.Vector3(
+      ...calculatedRightFoot,
+    ).applyQuaternion(
+      alignedRootQuaternion,
+    );
+
+  const leftFootWorld: Point3D = [
+    alignedPosition[0] +
+      rotatedLeftFoot.x,
+
+    alignedPosition[1] +
+      rotatedLeftFoot.y,
+
+    alignedPosition[2] +
+      rotatedLeftFoot.z,
+  ];
+
+  const rightFootWorld: Point3D = [
+    alignedPosition[0] +
+      rotatedRightFoot.x,
+
+    alignedPosition[1] +
+      rotatedRightFoot.y,
+
+    alignedPosition[2] +
+      rotatedRightFoot.z,
+  ];
+
   const secondaryFootError =
     supportEnabled
       ? Math.sqrt(
@@ -1025,6 +1061,27 @@ export default function Wrestler({
       alignedRootQuaternion,
     ]);
 
+  const rootYawDeg =
+    THREE.MathUtils.radToDeg(
+      alignedRotation[1],
+    );
+
+  const leftFootWorldYawDeg =
+    normalizeAngleDifference(
+      bodyKinematics
+        .orientations
+        .leftFootYawDeg +
+      rootYawDeg,
+    );
+
+  const rightFootWorldYawDeg =
+    normalizeAngleDifference(
+      bodyKinematics
+        .orientations
+        .rightFootYawDeg +
+      rootYawDeg,
+    );
+
   const supportPolygon =
     useMemo(
       () => {
@@ -1035,47 +1092,13 @@ export default function Wrestler({
           return [];
         }
 
-        const primaryYaw =
-          supportPlacement
-            .targetYawDeg;
-
-        const secondaryYaw =
-          supportPlacement
-            .secondaryTargetYawDeg;
-
-        const primaryCorners =
+        const leftCorners =
           createFootRectangle({
             centerX:
-              supportPlacement.targetX,
+              leftFootWorld[0],
 
             centerZ:
-              supportPlacement.targetZ,
-
-            width:
-              dimensions.footWidth,
-
-            length:
-              dimensions.footLength,
-
-            yawDeg: primaryYaw,
-          });
-
-        if (
-          supportPlacement.mode ===
-            "left" ||
-          supportPlacement.mode ===
-            "right"
-        ) {
-          return primaryCorners;
-        }
-
-        const secondaryCorners =
-          createFootRectangle({
-            centerX:
-              secondaryFootWorld[0],
-
-            centerZ:
-              secondaryFootWorld[2],
+              leftFootWorld[2],
 
             width:
               dimensions.footWidth,
@@ -1084,24 +1107,55 @@ export default function Wrestler({
               dimensions.footLength,
 
             yawDeg:
-              secondaryYaw,
+              leftFootWorldYawDeg,
           });
 
+        const rightCorners =
+          createFootRectangle({
+            centerX:
+              rightFootWorld[0],
+
+            centerZ:
+              rightFootWorld[2],
+
+            width:
+              dimensions.footWidth,
+
+            length:
+              dimensions.footLength,
+
+            yawDeg:
+              rightFootWorldYawDeg,
+          });
+
+        if (
+          supportPlacement.mode ===
+            "left"
+        ) {
+          return leftCorners;
+        }
+
+        if (
+          supportPlacement.mode ===
+            "right"
+        ) {
+          return rightCorners;
+        }
+
         return convexHull([
-          ...primaryCorners,
-          ...secondaryCorners,
+          ...leftCorners,
+          ...rightCorners,
         ]);
       },
       [
         supportEnabled,
         supportPlacement?.mode,
-        supportPlacement?.targetX,
-        supportPlacement?.targetZ,
-        supportPlacement?.targetYawDeg,
-        supportPlacement
-          ?.secondaryTargetYawDeg,
-        secondaryFootWorld[0],
-        secondaryFootWorld[2],
+        leftFootWorld[0],
+        leftFootWorld[2],
+        rightFootWorld[0],
+        rightFootWorld[2],
+        leftFootWorldYawDeg,
+        rightFootWorldYawDeg,
         dimensions.footWidth,
         dimensions.footLength,
       ],
@@ -1110,82 +1164,39 @@ export default function Wrestler({
   const supportBounds =
     useMemo<SupportBounds | null>(
       () => {
-        if (!supportEnabled) {
+        if (
+          supportPolygon.length <
+          3
+        ) {
           return null;
         }
 
-        const footHalfWidth =
-          dimensions.footWidth / 2;
+        const xValues =
+          supportPolygon.map(
+            (point) => point.x,
+          );
 
-        const footHalfLength =
-          dimensions.footLength / 2;
-
-        if (
-          supportPlacement.mode ===
-            "left" ||
-          supportPlacement.mode ===
-            "right"
-        ) {
-          return {
-            minimumX:
-              supportPlacement.targetX -
-              footHalfWidth,
-
-            maximumX:
-              supportPlacement.targetX +
-              footHalfWidth,
-
-            minimumZ:
-              supportPlacement.targetZ -
-              footHalfLength,
-
-            maximumZ:
-              supportPlacement.targetZ +
-              footHalfLength,
-          };
-        }
+        const zValues =
+          supportPolygon.map(
+            (point) => point.z,
+          );
 
         return {
           minimumX:
-            Math.min(
-              supportPlacement.targetX,
-              supportPlacement
-                .secondaryTargetX,
-            ) - footHalfWidth,
+            Math.min(...xValues),
 
           maximumX:
-            Math.max(
-              supportPlacement.targetX,
-              supportPlacement
-                .secondaryTargetX,
-            ) + footHalfWidth,
+            Math.max(...xValues),
 
           minimumZ:
-            Math.min(
-              supportPlacement.targetZ,
-              supportPlacement
-                .secondaryTargetZ,
-            ) - footHalfLength,
+            Math.min(...zValues),
 
           maximumZ:
-            Math.max(
-              supportPlacement.targetZ,
-              supportPlacement
-                .secondaryTargetZ,
-            ) + footHalfLength,
+            Math.max(...zValues),
         };
       },
       [
-        supportEnabled,
-        supportPlacement?.mode,
-        supportPlacement?.targetX,
-        supportPlacement?.targetZ,
-        supportPlacement
-          ?.secondaryTargetX,
-        supportPlacement
-          ?.secondaryTargetZ,
-        dimensions.footWidth,
-        dimensions.footLength,
+        supportPolygon,
       ],
     );
 
