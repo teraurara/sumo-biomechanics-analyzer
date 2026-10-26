@@ -8,6 +8,7 @@ import { OrbitControls } from "@react-three/drei";
 import Wrestler from "./components/Wrestler";
 import SelectedJointPanel from "./components/SelectedJointPanel";
 import SupportTargetMarker from "./components/SupportTargetMarker";
+import SupportDiagnostics from "./components/SupportDiagnostics";
 import { useControls } from "leva";
 import {
   DEFAULT_POSE_PARAMETERS,
@@ -26,6 +27,10 @@ import {
 import type {
   SupportMode,
 } from "./models/supportPlacement";
+
+import type {
+  SupportReport,
+} from "./models/supportReport";
 
 const DOHYO_DIAMETER = 4.55;
 const DOHYO_RADIUS = DOHYO_DIAMETER / 2;
@@ -404,11 +409,28 @@ export default function App() {
     },
   );
 
+  const [
+    supportReport,
+    setSupportReport,
+  ] = useState<SupportReport | null>(
+    null,
+  );
+
   const selectedSupportMode =
     poseParameters.supportMode as SupportMode;
 
   return (
     <>
+      <SupportDiagnostics
+        report={supportReport}
+        visible={
+          selectedSupportMode ===
+            "bothLeftPriority" ||
+          selectedSupportMode ===
+            "bothRightPriority"
+        }
+      />
+
       <SelectedJointPanel
         selectedJoint={selectedJoint}
         values={poseParameters}
@@ -478,6 +500,9 @@ export default function App() {
           targetYawDeg:
             poseParameters.supportFootYaw,
         }}
+        onSupportReport={
+          setSupportReport
+        }
         onJointSelect={
           setSelectedJoint
         }

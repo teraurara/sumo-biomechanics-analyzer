@@ -25,6 +25,10 @@ import type {
   SupportPlacement,
 } from "../models/supportPlacement";
 
+import type {
+  SupportReport,
+} from "../models/supportReport";
+
 import {
   calculateFreeFootAnchor,
 } from "../utils/legKinematics";
@@ -41,6 +45,7 @@ interface WrestlerProps {
   jointEditEnabled?: boolean;
   controlledPose?: WrestlerPose;
   supportPlacement?: SupportPlacement;
+  onSupportReport?: (report: SupportReport) => void;
   onJointSelect?: (jointName: string) => void;
   leftFootGrounded?: boolean;
   rightFootGrounded?: boolean;
@@ -63,6 +68,7 @@ export default function Wrestler({
   jointEditEnabled = false,
   controlledPose,
   supportPlacement,
+  onSupportReport,
   onJointSelect,
   leftFootGrounded = true,
   rightFootGrounded = true,
@@ -741,6 +747,119 @@ export default function Wrestler({
           ),
         )
       : 0;
+
+  const primaryFootWorld:
+    Point3D = supportEnabled
+      ? [
+          supportPlacement.targetX,
+          0,
+          supportPlacement.targetZ,
+        ]
+      : [
+          0,
+          0,
+          0,
+        ];
+
+  const supportReport =
+    useMemo<SupportReport>(
+      () => {
+        const offsetX =
+          secondaryFootWorld[0] -
+          primaryFootWorld[0];
+
+        const offsetZ =
+          secondaryFootWorld[2] -
+          primaryFootWorld[2];
+
+        const primaryFoot =
+          !supportEnabled
+            ? "none"
+            : supportPlacement.mode ===
+                "right" ||
+              supportPlacement.mode ===
+                "bothRightPriority"
+              ? "right"
+              : "left";
+
+        return {
+          primaryFoot,
+
+          calculatedLeftFoot: [
+            ...calculatedLeftFoot,
+          ],
+
+          calculatedRightFoot: [
+            ...calculatedRightFoot,
+          ],
+
+          primaryFootWorld: [
+            ...primaryFootWorld,
+          ],
+
+          secondaryFootWorld: [
+            ...secondaryFootWorld,
+          ],
+
+          targetPosition: [
+            supportEnabled
+              ? supportPlacement.targetX
+              : 0,
+
+            0,
+
+            supportEnabled
+              ? supportPlacement.targetZ
+              : 0,
+          ],
+
+          secondaryOffsetX:
+            offsetX,
+
+          secondaryOffsetZ:
+            offsetZ,
+
+          secondaryDistance:
+            Math.sqrt(
+              offsetX * offsetX +
+              offsetZ * offsetZ,
+            ),
+        };
+      },
+      [
+        supportEnabled,
+        supportPlacement?.mode,
+        supportPlacement?.targetX,
+        supportPlacement?.targetZ,
+        calculatedLeftFoot[0],
+        calculatedLeftFoot[1],
+        calculatedLeftFoot[2],
+        calculatedRightFoot[0],
+        calculatedRightFoot[1],
+        calculatedRightFoot[2],
+        secondaryFootWorld[0],
+        secondaryFootWorld[1],
+        secondaryFootWorld[2],
+        primaryFootWorld[0],
+        primaryFootWorld[1],
+        primaryFootWorld[2],
+      ],
+    );
+
+  useEffect(() => {
+    if (
+      supportEnabled &&
+      onSupportReport
+    ) {
+      onSupportReport(
+        supportReport,
+      );
+    }
+  }, [
+    supportEnabled,
+    supportReport,
+    onSupportReport,
+  ]);
 
   return (
     <group
