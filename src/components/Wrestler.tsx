@@ -58,8 +58,6 @@ interface WrestlerProps {
   onSupportReport?: (report: SupportReport) => void;
   onBalanceReport?: (report: BalanceReport) => void;
   onJointSelect?: (jointName: string) => void;
-  leftFootGrounded?: boolean;
-  rightFootGrounded?: boolean;
   pelvisHeightOffset?: number;
   pelvisLateralOffset?: number;
   lowerSpineSideBend?: number;
@@ -82,8 +80,6 @@ export default function Wrestler({
   onSupportReport,
   onBalanceReport,
   onJointSelect,
-  leftFootGrounded = true,
-  rightFootGrounded = true,
   pelvisHeightOffset = 0,
   pelvisLateralOffset = 0,
   lowerSpineSideBend = 0,
@@ -236,223 +232,11 @@ export default function Wrestler({
       ? "#ffd84d"
       : color;
 
-  const requestedPelvisOffset: Point3D = [
+  const pelvisOffset: Point3D = [
     pelvisLateralOffset,
     pelvisHeightOffset,
     0,
   ];
-
-  const initialFootAnchors =
-    useMemo(
-      () => ({
-        left: [
-          leftAnkle[0],
-          0,
-          0,
-        ] as Point3D,
-
-        right: [
-          rightAnkle[0],
-          0,
-          0,
-        ] as Point3D,
-      }),
-      [
-        leftAnkle[0],
-        rightAnkle[0],
-      ],
-    );
-
-  const [
-    leftFootAnchor,
-    setLeftFootAnchor,
-  ] = useState<Point3D>(
-    initialFootAnchors.left,
-  );
-
-  const [
-    rightFootAnchor,
-    setRightFootAnchor,
-  ] = useState<Point3D>(
-    initialFootAnchors.right,
-  );
-
-  const ankleTargetY =
-    footHeight +
-    lowerLegRadius * 0.55;
-
-  const maximumLegReach =
-    dimensions.thighLength +
-    dimensions.lowerLegLength -
-    0.005;
-
-  const minimumLegReach =
-    Math.abs(
-      dimensions.thighLength -
-      dimensions.lowerLegLength,
-    ) + 0.005;
-
-  const isLegReachable = (
-    hip: Point3D,
-    footAnchor: Point3D,
-  ) => {
-    const dx =
-      footAnchor[0] -
-      hip[0];
-
-    const dy =
-      (
-        footAnchor[1] +
-        ankleTargetY
-      ) -
-      hip[1];
-
-    const dz =
-      footAnchor[2] -
-      hip[2];
-
-    const distance =
-      Math.sqrt(
-        dx * dx +
-        dy * dy +
-        dz * dz,
-      );
-
-    return (
-      distance >=
-        minimumLegReach &&
-      distance <=
-        maximumLegReach
-    );
-  };
-
-  const isOffsetReachable = (
-    offset: Point3D,
-  ) => {
-    const candidateLeftHip: Point3D = [
-      leftHip[0] + offset[0],
-      leftHip[1] + offset[1],
-      leftHip[2] + offset[2],
-    ];
-
-    const candidateRightHip: Point3D = [
-      rightHip[0] + offset[0],
-      rightHip[1] + offset[1],
-      rightHip[2] + offset[2],
-    ];
-
-    const leftReachable =
-      !leftFootGrounded ||
-      isLegReachable(
-        candidateLeftHip,
-        leftFootAnchor,
-      );
-
-    const rightReachable =
-      !rightFootGrounded ||
-      isLegReachable(
-        candidateRightHip,
-        rightFootAnchor,
-      );
-
-    return (
-      leftReachable &&
-      rightReachable
-    );
-  };
-
-  /*
-   * 要求された骨盤移動が脚の到達限界を超える場合、
-   * 基準位置から要求位置までの線上で、
-   * 接地中の全脚が届く最大位置を二分探索する。
-   */
-  const pelvisOffset =
-    useMemo<Point3D>(() => {
-      if (
-        !leftFootGrounded &&
-        !rightFootGrounded
-      ) {
-        return [
-          ...requestedPelvisOffset,
-        ];
-      }
-
-      if (
-        isOffsetReachable(
-          requestedPelvisOffset,
-        )
-      ) {
-        return [
-          ...requestedPelvisOffset,
-        ];
-      }
-
-      let minimumScale = 0;
-      let maximumScale = 1;
-
-      for (
-        let index = 0;
-        index < 28;
-        index += 1
-      ) {
-        const middleScale =
-          (
-            minimumScale +
-            maximumScale
-          ) / 2;
-
-        const candidate: Point3D = [
-          requestedPelvisOffset[0] *
-            middleScale,
-          requestedPelvisOffset[1] *
-            middleScale,
-          requestedPelvisOffset[2] *
-            middleScale,
-        ];
-
-        if (
-          isOffsetReachable(
-            candidate,
-          )
-        ) {
-          minimumScale =
-            middleScale;
-        } else {
-          maximumScale =
-            middleScale;
-        }
-      }
-
-      return [
-        requestedPelvisOffset[0] *
-          minimumScale,
-        requestedPelvisOffset[1] *
-          minimumScale,
-        requestedPelvisOffset[2] *
-          minimumScale,
-      ];
-    }, [
-      requestedPelvisOffset[0],
-      requestedPelvisOffset[1],
-      requestedPelvisOffset[2],
-      leftFootGrounded,
-      rightFootGrounded,
-      leftHip[0],
-      leftHip[1],
-      leftHip[2],
-      rightHip[0],
-      rightHip[1],
-      rightHip[2],
-      leftFootAnchor[0],
-      leftFootAnchor[1],
-      leftFootAnchor[2],
-      rightFootAnchor[0],
-      rightFootAnchor[1],
-      rightFootAnchor[2],
-      ankleTargetY,
-      minimumLegReach,
-      maximumLegReach,
-    ]);
 
   const pelvisRotationRadians:
     Point3D = [
@@ -551,6 +335,8 @@ export default function Wrestler({
       leftAnkle[0],
       rightAnkle[0],
       dimensions.footLength,
+      heightCm,
+      weightKg,
     ],
   );
 
@@ -565,17 +351,10 @@ export default function Wrestler({
 
   useEffect(() => {
     setPose(initialPose);
-
-    setLeftFootAnchor(
-      initialFootAnchors.left,
-    );
-
-    setRightFootAnchor(
-      initialFootAnchors.right,
-    );
   }, [
     heightCm,
     weightKg,
+    initialPose,
   ]);
 
   const updateNeckRotation = (
@@ -892,15 +671,67 @@ export default function Wrestler({
       ],
     );
 
+  const previousSupportSignature =
+    useRef<string>("");
+
   useEffect(() => {
     if (
-      supportEnabled &&
-      onSupportReport
+      !supportEnabled ||
+      !onSupportReport
     ) {
-      onSupportReport(
-        supportReport,
-      );
+      previousSupportSignature.current =
+        "";
+
+      return;
     }
+
+    const signature = [
+      supportReport.primaryFoot,
+      supportReport
+        .primaryFootWorld[0],
+      supportReport
+        .primaryFootWorld[1],
+      supportReport
+        .primaryFootWorld[2],
+      supportReport
+        .secondaryFootWorld[0],
+      supportReport
+        .secondaryFootWorld[1],
+      supportReport
+        .secondaryFootWorld[2],
+      supportReport
+        .targetPosition[0],
+      supportReport
+        .targetPosition[1],
+      supportReport
+        .targetPosition[2],
+      supportReport
+        .secondaryOffsetX,
+      supportReport
+        .secondaryOffsetZ,
+      supportReport
+        .secondaryDistance,
+    ]
+      .map((value) =>
+        typeof value === "number"
+          ? value.toFixed(6)
+          : value,
+      )
+      .join("|");
+
+    if (
+      signature ===
+      previousSupportSignature.current
+    ) {
+      return;
+    }
+
+    previousSupportSignature.current =
+      signature;
+
+    onSupportReport(
+      supportReport,
+    );
   }, [
     supportEnabled,
     supportReport,
