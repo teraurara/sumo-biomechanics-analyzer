@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import * as THREE from "three";
@@ -37,6 +38,10 @@ import type {
 import {
   calculateFreeFootAnchor,
 } from "../utils/legKinematics";
+
+import {
+  calculateBodyKinematics,
+} from "../utils/bodyKinematics";
 
 type Point3D = [number, number, number];
 
@@ -87,15 +92,31 @@ export default function Wrestler({
   pelvisSideTilt = 0,
   pelvisForwardTilt = 0,
 }: WrestlerProps) {
-  const dimensions = createBodyDimensions({
-    heightCm,
-    weightKg,
-  });
+  const dimensions =
+    useMemo(
+      () =>
+        createBodyDimensions({
+          heightCm,
+          weightKg,
+        }),
+      [
+        heightCm,
+        weightKg,
+      ],
+    );
 
-  const masses = createMassDistribution({
-    heightCm,
-    weightKg,
-  });
+  const masses =
+    useMemo(
+      () =>
+        createMassDistribution({
+          heightCm,
+          weightKg,
+        }),
+      [
+        heightCm,
+        weightKg,
+      ],
+    );
 
   const [selectedJoint, setSelectedJoint] =
     useState<string | null>(null);
@@ -886,178 +907,44 @@ export default function Wrestler({
     onSupportReport,
   ]);
 
-  const centerOfMassLocal =
-    useMemo<Point3D>(() => {
-      const points = [
-        {
-          mass: masses.head,
-          point: [
-            movedPelvis[0],
-            movedPelvis[1] +
-              dimensions.torsoLength +
-              dimensions.neckLength +
-              dimensions.headRadius,
-            movedPelvis[2],
-          ] as Point3D,
-        },
+  const bodyKinematics =
+    useMemo(
+      () =>
+        calculateBodyKinematics({
+          dimensions,
+          masses,
+          pose: displayPose,
 
-        {
-          mass: masses.torso,
-          point: [
-            movedPelvis[0],
-            movedPelvis[1] +
-              dimensions.torsoLength *
-                0.58,
-            movedPelvis[2],
-          ] as Point3D,
-        },
+          pelvisPosition:
+            movedPelvis,
 
-        {
-          mass: masses.pelvis,
-          point: movedPelvis,
-        },
+          pelvisRotation:
+            pelvisRotationRadians,
 
-        {
-          mass:
-            masses.leftUpperArm +
-            masses.leftForearmAndHand,
-          point: [
-            movedPelvis[0] -
-              shoulderHalfWidth -
-              dimensions.upperArmLength *
-                0.3,
-            movedPelvis[1] +
-              dimensions.torsoLength *
-                0.72,
-            movedPelvis[2],
-          ] as Point3D,
-        },
+          footHeight,
+          shoulderHalfWidth,
+          hipHalfWidth,
+        }),
+      [
+        dimensions,
+        masses,
+        displayPose,
+        movedPelvis[0],
+        movedPelvis[1],
+        movedPelvis[2],
+        pelvisRotationRadians[0],
+        pelvisRotationRadians[1],
+        pelvisRotationRadians[2],
+        footHeight,
+        shoulderHalfWidth,
+        hipHalfWidth,
+      ],
+    );
 
-        {
-          mass:
-            masses.rightUpperArm +
-            masses.rightForearmAndHand,
-          point: [
-            movedPelvis[0] +
-              shoulderHalfWidth +
-              dimensions.upperArmLength *
-                0.3,
-            movedPelvis[1] +
-              dimensions.torsoLength *
-                0.72,
-            movedPelvis[2],
-          ] as Point3D,
-        },
-
-        {
-          mass:
-            masses.leftThigh +
-            masses.leftLowerLegAndFoot,
-          point: [
-            (
-              movedLeftHip[0] +
-              calculatedLeftFoot[0]
-            ) / 2,
-            (
-              movedLeftHip[1] +
-              calculatedLeftFoot[1]
-            ) / 2,
-            (
-              movedLeftHip[2] +
-              calculatedLeftFoot[2]
-            ) / 2,
-          ] as Point3D,
-        },
-
-        {
-          mass:
-            masses.rightThigh +
-            masses.rightLowerLegAndFoot,
-          point: [
-            (
-              movedRightHip[0] +
-              calculatedRightFoot[0]
-            ) / 2,
-            (
-              movedRightHip[1] +
-              calculatedRightFoot[1]
-            ) / 2,
-            (
-              movedRightHip[2] +
-              calculatedRightFoot[2]
-            ) / 2,
-          ] as Point3D,
-        },
-      ];
-
-      const totalMass =
-        points.reduce(
-          (
-            total,
-            item,
-          ) =>
-            total + item.mass,
-          0,
-        );
-
-      if (totalMass <= 0) {
-        return [
-          0,
-          0,
-          0,
-        ];
-      }
-
-      const weighted =
-        points.reduce<Point3D>(
-          (
-            total,
-            item,
-          ): Point3D => [
-            total[0] +
-              item.point[0] *
-              item.mass,
-
-            total[1] +
-              item.point[1] *
-              item.mass,
-
-            total[2] +
-              item.point[2] *
-              item.mass,
-          ],
-          [
-            0,
-            0,
-            0,
-          ],
-        );
-
-      return [
-        weighted[0] / totalMass,
-        weighted[1] / totalMass,
-        weighted[2] / totalMass,
-      ];
-    }, [
-      masses,
-      movedPelvis[0],
-      movedPelvis[1],
-      movedPelvis[2],
-      movedLeftHip[0],
-      movedLeftHip[1],
-      movedLeftHip[2],
-      movedRightHip[0],
-      movedRightHip[1],
-      movedRightHip[2],
-      calculatedLeftFoot[0],
-      calculatedLeftFoot[1],
-      calculatedLeftFoot[2],
-      calculatedRightFoot[0],
-      calculatedRightFoot[1],
-      calculatedRightFoot[2],
-      dimensions,
-      shoulderHalfWidth,
-    ]);
+  const centerOfMassLocal:
+    Point3D =
+      bodyKinematics
+        .centerOfMass;
 
   const centerOfMassWorld =
     useMemo<Point3D>(() => {
@@ -1170,12 +1057,18 @@ export default function Wrestler({
       ],
     );
 
-  const projectedCenterOfMass:
-    Point3D = [
-      centerOfMassWorld[0],
-      0.115,
-      centerOfMassWorld[2],
-    ];
+  const projectedCenterOfMass =
+    useMemo<Point3D>(
+      () => [
+        centerOfMassWorld[0],
+        0.115,
+        centerOfMassWorld[2],
+      ],
+      [
+        centerOfMassWorld[0],
+        centerOfMassWorld[2],
+      ],
+    );
 
   const balanceReport =
     useMemo<BalanceReport>(() => {
@@ -1237,8 +1130,50 @@ export default function Wrestler({
       supportBounds,
     ]);
 
+  const previousBalanceSignature =
+    useRef<string>("");
+
   useEffect(() => {
-    onBalanceReport?.(
+    if (!onBalanceReport) {
+      return;
+    }
+
+    const signature = [
+      balanceReport
+        .centerOfMassWorld[0],
+      balanceReport
+        .centerOfMassWorld[1],
+      balanceReport
+        .centerOfMassWorld[2],
+      balanceReport.supported
+        ? 1
+        : 0,
+      balanceReport.edgeDistance,
+      balanceReport.supportBounds
+        ?.minimumX ?? 0,
+      balanceReport.supportBounds
+        ?.maximumX ?? 0,
+      balanceReport.supportBounds
+        ?.minimumZ ?? 0,
+      balanceReport.supportBounds
+        ?.maximumZ ?? 0,
+    ]
+      .map((value) =>
+        Number(value).toFixed(6),
+      )
+      .join("|");
+
+    if (
+      signature ===
+      previousBalanceSignature.current
+    ) {
+      return;
+    }
+
+    previousBalanceSignature.current =
+      signature;
+
+    onBalanceReport(
       balanceReport,
     );
   }, [
@@ -1258,6 +1193,18 @@ export default function Wrestler({
         },
         dimensions,
         masses,
+        kinematics: {
+          joints:
+            bodyKinematics.joints,
+
+          segmentCenters:
+            bodyKinematics
+              .segmentCenters,
+
+          centerOfMass:
+            bodyKinematics
+              .centerOfMass,
+        },
         supportPlacement: {
           config: supportPlacement,
           calculatedLeftFoot,
