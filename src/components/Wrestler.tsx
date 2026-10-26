@@ -43,6 +43,13 @@ import {
   calculateBodyKinematics,
 } from "../utils/bodyKinematics";
 
+import CoordinateMismatchOverlay
+  from "./CoordinateMismatchOverlay";
+
+import {
+  calculateRenderedLegJoints,
+} from "../utils/renderedLegKinematics";
+
 type Point3D = [number, number, number];
 
 interface WrestlerProps {
@@ -58,6 +65,7 @@ interface WrestlerProps {
   onSupportReport?: (report: SupportReport) => void;
   onBalanceReport?: (report: BalanceReport) => void;
   onJointSelect?: (jointName: string) => void;
+  showCoordinateDiagnostics?: boolean;
   pelvisHeightOffset?: number;
   pelvisLateralOffset?: number;
   lowerSpineSideBend?: number;
@@ -80,6 +88,7 @@ export default function Wrestler({
   onSupportReport,
   onBalanceReport,
   onJointSelect,
+  showCoordinateDiagnostics = false,
   pelvisHeightOffset = 0,
   pelvisLateralOffset = 0,
   lowerSpineSideBend = 0,
@@ -777,6 +786,117 @@ export default function Wrestler({
       bodyKinematics
         .centerOfMass;
 
+
+  const renderedLeftLeg =
+    useMemo(
+      () =>
+        calculateRenderedLegJoints({
+          hip: movedLeftHip,
+          pose:
+            displayPose.leftLeg,
+          dimensions,
+          footHeight,
+        }),
+      [
+        movedLeftHip[0],
+        movedLeftHip[1],
+        movedLeftHip[2],
+        displayPose.leftLeg,
+        dimensions,
+        footHeight,
+      ],
+    );
+
+  const renderedRightLeg =
+    useMemo(
+      () =>
+        calculateRenderedLegJoints({
+          hip: movedRightHip,
+          pose:
+            displayPose.rightLeg,
+          dimensions,
+          footHeight,
+        }),
+      [
+        movedRightHip[0],
+        movedRightHip[1],
+        movedRightHip[2],
+        displayPose.rightLeg,
+        dimensions,
+        footHeight,
+      ],
+    );
+
+  const coordinateComparisons =
+    useMemo(
+      () => [
+        {
+          id: "leftKnee",
+          label: "左膝",
+          rendered:
+            renderedLeftLeg.knee,
+          analyzed:
+            bodyKinematics
+              .joints.leftKnee,
+        },
+
+        {
+          id: "leftAnkle",
+          label: "左足首",
+          rendered:
+            renderedLeftLeg.ankle,
+          analyzed:
+            bodyKinematics
+              .joints.leftAnkle,
+        },
+
+        {
+          id: "leftFoot",
+          label: "左足中心",
+          rendered:
+            renderedLeftLeg.foot,
+          analyzed:
+            bodyKinematics
+              .joints.leftFoot,
+        },
+
+        {
+          id: "rightKnee",
+          label: "右膝",
+          rendered:
+            renderedRightLeg.knee,
+          analyzed:
+            bodyKinematics
+              .joints.rightKnee,
+        },
+
+        {
+          id: "rightAnkle",
+          label: "右足首",
+          rendered:
+            renderedRightLeg.ankle,
+          analyzed:
+            bodyKinematics
+              .joints.rightAnkle,
+        },
+
+        {
+          id: "rightFoot",
+          label: "右足中心",
+          rendered:
+            renderedRightLeg.foot,
+          analyzed:
+            bodyKinematics
+              .joints.rightFoot,
+        },
+      ],
+      [
+        renderedLeftLeg,
+        renderedRightLeg,
+        bodyKinematics,
+      ],
+    );
+
   const centerOfMassWorld =
     useMemo<Point3D>(() => {
       const worldPoint =
@@ -1045,6 +1165,15 @@ export default function Wrestler({
         },
       }}
     >
+      <CoordinateMismatchOverlay
+        comparisons={
+          coordinateComparisons
+        }
+        visible={
+          showCoordinateDiagnostics
+        }
+      />
+
       <group
         position={movedPelvis}
         rotation={pelvisRotationRadians}

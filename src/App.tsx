@@ -549,6 +549,7 @@ pelvisForwardTilt,
 
       <Wrestler
         role="subject"
+        showCoordinateDiagnostics
         jointEditEnabled={false}
         controlledPose={
           subjectControlledPose
