@@ -10,6 +10,15 @@ import SelectedJointPanel from "./components/SelectedJointPanel";
 import SupportTargetMarker from "./components/SupportTargetMarker";
 import SupportDiagnostics from "./components/SupportDiagnostics";
 import SupportErrorMarker from "./components/SupportErrorMarker";
+import BalanceMarker
+  from "./components/BalanceMarker";
+
+import BalanceDiagnostics
+  from "./components/BalanceDiagnostics";
+
+import type {
+  BalanceReport,
+} from "./models/balanceReport";
 import { useControls } from "leva";
 import {
   DEFAULT_POSE_PARAMETERS,
@@ -411,6 +420,13 @@ export default function App() {
   );
 
   const [
+    balanceReport,
+    setBalanceReport,
+  ] = useState<BalanceReport | null>(
+    null,
+  );
+
+  const [
     supportReport,
     setSupportReport,
   ] = useState<SupportReport | null>(
@@ -422,6 +438,13 @@ export default function App() {
 
   return (
     <>
+      <BalanceDiagnostics
+        report={balanceReport}
+        visible={
+          selectedSupportMode !== "none"
+        }
+      />
+
       <SupportDiagnostics
         report={supportReport}
         visible={
@@ -468,6 +491,13 @@ export default function App() {
       <Ground />
 
       <Dohyo />
+
+      <BalanceMarker
+        report={balanceReport}
+        visible={
+          selectedSupportMode !== "none"
+        }
+      />
 
       <SupportErrorMarker
         report={supportReport}
@@ -546,6 +576,9 @@ export default function App() {
         }}
         onSupportReport={
           setSupportReport
+        }
+        onBalanceReport={
+          setBalanceReport
         }
         onJointSelect={
           setSelectedJoint

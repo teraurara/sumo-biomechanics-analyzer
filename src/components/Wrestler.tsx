@@ -29,6 +29,11 @@ import type {
   SupportReport,
 } from "../models/supportReport";
 
+import type {
+  BalanceReport,
+  SupportBounds,
+} from "../models/balanceReport";
+
 import {
   calculateFreeFootAnchor,
 } from "../utils/legKinematics";
@@ -46,6 +51,7 @@ interface WrestlerProps {
   controlledPose?: WrestlerPose;
   supportPlacement?: SupportPlacement;
   onSupportReport?: (report: SupportReport) => void;
+  onBalanceReport?: (report: BalanceReport) => void;
   onJointSelect?: (jointName: string) => void;
   leftFootGrounded?: boolean;
   rightFootGrounded?: boolean;
@@ -69,6 +75,7 @@ export default function Wrestler({
   controlledPose,
   supportPlacement,
   onSupportReport,
+  onBalanceReport,
   onJointSelect,
   leftFootGrounded = true,
   rightFootGrounded = true,
@@ -877,6 +884,366 @@ export default function Wrestler({
     supportEnabled,
     supportReport,
     onSupportReport,
+  ]);
+
+  const centerOfMassLocal =
+    useMemo<Point3D>(() => {
+      const points = [
+        {
+          mass: masses.head,
+          point: [
+            movedPelvis[0],
+            movedPelvis[1] +
+              dimensions.torsoLength +
+              dimensions.neckLength +
+              dimensions.headRadius,
+            movedPelvis[2],
+          ] as Point3D,
+        },
+
+        {
+          mass: masses.torso,
+          point: [
+            movedPelvis[0],
+            movedPelvis[1] +
+              dimensions.torsoLength *
+                0.58,
+            movedPelvis[2],
+          ] as Point3D,
+        },
+
+        {
+          mass: masses.pelvis,
+          point: movedPelvis,
+        },
+
+        {
+          mass:
+            masses.leftUpperArm +
+            masses.leftForearmAndHand,
+          point: [
+            movedPelvis[0] -
+              shoulderHalfWidth -
+              dimensions.upperArmLength *
+                0.3,
+            movedPelvis[1] +
+              dimensions.torsoLength *
+                0.72,
+            movedPelvis[2],
+          ] as Point3D,
+        },
+
+        {
+          mass:
+            masses.rightUpperArm +
+            masses.rightForearmAndHand,
+          point: [
+            movedPelvis[0] +
+              shoulderHalfWidth +
+              dimensions.upperArmLength *
+                0.3,
+            movedPelvis[1] +
+              dimensions.torsoLength *
+                0.72,
+            movedPelvis[2],
+          ] as Point3D,
+        },
+
+        {
+          mass:
+            masses.leftThigh +
+            masses.leftLowerLegAndFoot,
+          point: [
+            (
+              movedLeftHip[0] +
+              calculatedLeftFoot[0]
+            ) / 2,
+            (
+              movedLeftHip[1] +
+              calculatedLeftFoot[1]
+            ) / 2,
+            (
+              movedLeftHip[2] +
+              calculatedLeftFoot[2]
+            ) / 2,
+          ] as Point3D,
+        },
+
+        {
+          mass:
+            masses.rightThigh +
+            masses.rightLowerLegAndFoot,
+          point: [
+            (
+              movedRightHip[0] +
+              calculatedRightFoot[0]
+            ) / 2,
+            (
+              movedRightHip[1] +
+              calculatedRightFoot[1]
+            ) / 2,
+            (
+              movedRightHip[2] +
+              calculatedRightFoot[2]
+            ) / 2,
+          ] as Point3D,
+        },
+      ];
+
+      const totalMass =
+        points.reduce(
+          (
+            total,
+            item,
+          ) =>
+            total + item.mass,
+          0,
+        );
+
+      if (totalMass <= 0) {
+        return [
+          0,
+          0,
+          0,
+        ];
+      }
+
+      const weighted =
+        points.reduce<Point3D>(
+          (
+            total,
+            item,
+          ): Point3D => [
+            total[0] +
+              item.point[0] *
+              item.mass,
+
+            total[1] +
+              item.point[1] *
+              item.mass,
+
+            total[2] +
+              item.point[2] *
+              item.mass,
+          ],
+          [
+            0,
+            0,
+            0,
+          ],
+        );
+
+      return [
+        weighted[0] / totalMass,
+        weighted[1] / totalMass,
+        weighted[2] / totalMass,
+      ];
+    }, [
+      masses,
+      movedPelvis[0],
+      movedPelvis[1],
+      movedPelvis[2],
+      movedLeftHip[0],
+      movedLeftHip[1],
+      movedLeftHip[2],
+      movedRightHip[0],
+      movedRightHip[1],
+      movedRightHip[2],
+      calculatedLeftFoot[0],
+      calculatedLeftFoot[1],
+      calculatedLeftFoot[2],
+      calculatedRightFoot[0],
+      calculatedRightFoot[1],
+      calculatedRightFoot[2],
+      dimensions,
+      shoulderHalfWidth,
+    ]);
+
+  const centerOfMassWorld =
+    useMemo<Point3D>(() => {
+      const worldPoint =
+        new THREE.Vector3(
+          ...centerOfMassLocal,
+        ).applyQuaternion(
+          alignedRootQuaternion,
+        );
+
+      return [
+        alignedPosition[0] +
+          worldPoint.x,
+
+        alignedPosition[1] +
+          worldPoint.y,
+
+        alignedPosition[2] +
+          worldPoint.z,
+      ];
+    }, [
+      centerOfMassLocal[0],
+      centerOfMassLocal[1],
+      centerOfMassLocal[2],
+      alignedPosition[0],
+      alignedPosition[1],
+      alignedPosition[2],
+      alignedRootQuaternion,
+    ]);
+
+  const supportBounds =
+    useMemo<SupportBounds | null>(
+      () => {
+        if (!supportEnabled) {
+          return null;
+        }
+
+        const footHalfWidth =
+          dimensions.footWidth / 2;
+
+        const footHalfLength =
+          dimensions.footLength / 2;
+
+        if (
+          supportPlacement.mode ===
+            "left" ||
+          supportPlacement.mode ===
+            "right"
+        ) {
+          return {
+            minimumX:
+              supportPlacement.targetX -
+              footHalfWidth,
+
+            maximumX:
+              supportPlacement.targetX +
+              footHalfWidth,
+
+            minimumZ:
+              supportPlacement.targetZ -
+              footHalfLength,
+
+            maximumZ:
+              supportPlacement.targetZ +
+              footHalfLength,
+          };
+        }
+
+        return {
+          minimumX:
+            Math.min(
+              supportPlacement.targetX,
+              supportPlacement
+                .secondaryTargetX,
+            ) - footHalfWidth,
+
+          maximumX:
+            Math.max(
+              supportPlacement.targetX,
+              supportPlacement
+                .secondaryTargetX,
+            ) + footHalfWidth,
+
+          minimumZ:
+            Math.min(
+              supportPlacement.targetZ,
+              supportPlacement
+                .secondaryTargetZ,
+            ) - footHalfLength,
+
+          maximumZ:
+            Math.max(
+              supportPlacement.targetZ,
+              supportPlacement
+                .secondaryTargetZ,
+            ) + footHalfLength,
+        };
+      },
+      [
+        supportEnabled,
+        supportPlacement?.mode,
+        supportPlacement?.targetX,
+        supportPlacement?.targetZ,
+        supportPlacement
+          ?.secondaryTargetX,
+        supportPlacement
+          ?.secondaryTargetZ,
+        dimensions.footWidth,
+        dimensions.footLength,
+      ],
+    );
+
+  const projectedCenterOfMass:
+    Point3D = [
+      centerOfMassWorld[0],
+      0.115,
+      centerOfMassWorld[2],
+    ];
+
+  const balanceReport =
+    useMemo<BalanceReport>(() => {
+      if (!supportBounds) {
+        return {
+          centerOfMassLocal,
+          centerOfMassWorld,
+          projectedCenterOfMass,
+          supportBounds: null,
+          supported: false,
+          edgeDistance: 0,
+        };
+      }
+
+      const insideX =
+        projectedCenterOfMass[0] >=
+          supportBounds.minimumX &&
+        projectedCenterOfMass[0] <=
+          supportBounds.maximumX;
+
+      const insideZ =
+        projectedCenterOfMass[2] >=
+          supportBounds.minimumZ &&
+        projectedCenterOfMass[2] <=
+          supportBounds.maximumZ;
+
+      const supported =
+        insideX && insideZ;
+
+      const edgeDistance =
+        supported
+          ? Math.min(
+              projectedCenterOfMass[0] -
+                supportBounds.minimumX,
+
+              supportBounds.maximumX -
+                projectedCenterOfMass[0],
+
+              projectedCenterOfMass[2] -
+                supportBounds.minimumZ,
+
+              supportBounds.maximumZ -
+                projectedCenterOfMass[2],
+            )
+          : 0;
+
+      return {
+        centerOfMassLocal,
+        centerOfMassWorld,
+        projectedCenterOfMass,
+        supportBounds,
+        supported,
+        edgeDistance,
+      };
+    }, [
+      centerOfMassLocal,
+      centerOfMassWorld,
+      projectedCenterOfMass,
+      supportBounds,
+    ]);
+
+  useEffect(() => {
+    onBalanceReport?.(
+      balanceReport,
+    );
+  }, [
+    balanceReport,
+    onBalanceReport,
   ]);
 
   return (
