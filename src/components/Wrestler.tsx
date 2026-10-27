@@ -69,6 +69,71 @@ function normalizeAngleDifference(
   ) % 360 - 180;
 }
 
+type FootContactType =
+  BalanceReport["contact"]["left"]["type"];
+
+function classifyFootContact(
+  side: "left" | "right",
+  indices: number[],
+): FootContactType {
+  const uniqueIndices =
+    [...new Set(indices)]
+      .sort(
+        (first, second) =>
+          first - second,
+      );
+
+  if (uniqueIndices.length === 0) {
+    return "none";
+  }
+
+  if (uniqueIndices.length === 1) {
+    return "point";
+  }
+
+  if (uniqueIndices.length === 4) {
+    return "fullSole";
+  }
+
+  if (uniqueIndices.length === 3) {
+    return "partialArea";
+  }
+
+  const key =
+    uniqueIndices.join(",");
+
+  if (key === "2,3") {
+    return "toe";
+  }
+
+  if (key === "0,1") {
+    return "heel";
+  }
+
+  /*
+   * 頂点番号:
+   * 0 = 踵・ローカル左
+   * 1 = 踵・ローカル右
+   * 2 = つま先・ローカル右
+   * 3 = つま先・ローカル左
+   *
+   * 左足と右足では内側・外側が反転する。
+   */
+  if (key === "0,3") {
+    return side === "left"
+      ? "lateralEdge"
+      : "medialEdge";
+  }
+
+  if (key === "1,2") {
+    return side === "left"
+      ? "medialEdge"
+      : "lateralEdge";
+  }
+
+  return "partialArea";
+}
+
 interface WrestlerProps {
   position?: Point3D;
   rotation?: Point3D;
@@ -1065,22 +1130,89 @@ export default function Wrestler({
   const soleContact =
     useMemo(
       () => {
-        const isContactVertex = (
-          point: Point3D,
-        ) =>
-          Math.abs(
-            point[1] -
-            supportSurfaceY,
-          ) <= contactTolerance;
+        const analyzeFoot = (
+          side: "left" | "right",
+          vertices: Point3D[],
+        ) => {
+          const measurements =
+            vertices.map(
+              (
+                point,
+                index,
+              ) => ({
+                point,
+                index,
 
-        const leftContact =
-          leftSoleWorld.filter(
-            isContactVertex,
+                distance:
+                  Math.abs(
+                    point[1] -
+                    supportSurfaceY,
+                  ),
+              }),
+            );
+
+          const contacts =
+            measurements.filter(
+              (item) =>
+                item.distance <=
+                contactTolerance,
+            );
+
+          const distances =
+            measurements.map(
+              (item) =>
+                item.distance,
+            );
+
+          const indices =
+            contacts.map(
+              (item) =>
+                item.index,
+            );
+
+          return {
+            side,
+
+            points:
+              contacts.map(
+                (item) =>
+                  item.point,
+              ),
+
+            indices,
+
+            type:
+              classifyFootContact(
+                side,
+                indices,
+              ),
+
+            minimumDistance:
+              distances.length > 0
+                ? Math.min(
+                    ...distances,
+                  )
+                : 0,
+
+            maximumDistance:
+              distances.length > 0
+                ? Math.max(
+                    ...distances,
+                  )
+                : 0,
+          };
+        };
+
+        const left =
+          analyzeFoot(
+            "left",
+            leftSoleWorld,
           );
 
-        const rightContact =
-          rightSoleWorld.filter(
-            isContactVertex,
+        const right =
+          analyzeFoot(
+            "right",
+            rightSoleWorld,
           );
 
         const mode =
@@ -1089,14 +1221,14 @@ export default function Wrestler({
 
         const selectedPoints =
           mode === "left"
-            ? leftContact
+            ? left.points
             : mode === "right"
-              ? rightContact
+              ? right.points
               : mode === "none"
                 ? []
                 : [
-                    ...leftContact,
-                    ...rightContact,
+                    ...left.points,
+                    ...right.points,
                   ];
 
         const points2D =
@@ -1109,7 +1241,9 @@ export default function Wrestler({
 
         const polygon =
           points2D.length >= 3
-            ? convexHull(points2D)
+            ? convexHull(
+                points2D,
+              )
             : points2D;
 
         const type:
@@ -1123,10 +1257,11 @@ export default function Wrestler({
                   : "area";
 
         return {
-          leftContact,
-          rightContact,
+          left,
+          right,
           polygon,
           type,
+
           totalVertexCount:
             points2D.length,
         };
@@ -1194,83 +1329,139 @@ export default function Wrestler({
       ],
     );
 
+  const contactReport =
+    useMemo<BalanceReport["contact"]>(
+      () => ({
+      leftVertexCount:
+        soleContact
+          .left.points.length,
+
+      rightVertexCount:
+        soleContact
+          .right.points.length,
+
+      totalVertexCount:
+        soleContact
+          .totalVertexCount,
+
+      type:
+        soleContact.type,
+
+      left: {
+        vertexCount:
+          soleContact
+            .left.points.length,
+
+        vertexIndices: [
+          ...soleContact
+            .left.indices,
+        ],
+
+        type:
+          soleContact
+            .left.type,
+
+        minimumDistance:
+          soleContact
+            .left.minimumDistance,
+
+        maximumDistance:
+          soleContact
+            .left.maximumDistance,
+      },
+
+      right: {
+        vertexCount:
+          soleContact
+            .right.points.length,
+
+        vertexIndices: [
+          ...soleContact
+            .right.indices,
+        ],
+
+        type:
+          soleContact
+            .right.type,
+
+        minimumDistance:
+          soleContact
+            .right.minimumDistance,
+
+        maximumDistance:
+          soleContact
+            .right.maximumDistance,
+      },
+    }),
+      [
+        soleContact,
+      ],
+    );
+
   const balanceReport =
-    useMemo<BalanceReport>(() => {
-      if (!supportBounds) {
+    useMemo<BalanceReport>(
+      () => {
+        if (!supportBounds) {
+          return {
+            centerOfMassLocal,
+            centerOfMassWorld,
+            projectedCenterOfMass,
+
+            supportBounds: null,
+            supportPolygon: [],
+
+            contact:
+              contactReport,
+
+            supported: false,
+            edgeDistance: 0,
+          };
+        }
+
+        const projectedPoint = {
+          x:
+            projectedCenterOfMass[0],
+
+          z:
+            projectedCenterOfMass[2],
+        };
+
+        const supported =
+          isPointInPolygon(
+            projectedPoint,
+            supportPolygon,
+          );
+
+        const edgeDistance =
+          distanceToPolygonEdge(
+            projectedPoint,
+            supportPolygon,
+          );
+
         return {
           centerOfMassLocal,
           centerOfMassWorld,
           projectedCenterOfMass,
-          supportBounds: null,
-          supportPolygon: [],
-          contact: {
-            leftVertexCount:
-              soleContact
-                .leftContact.length,
-            rightVertexCount:
-              soleContact
-                .rightContact.length,
-            totalVertexCount:
-              soleContact
-                .totalVertexCount,
-            type:
-              soleContact.type,
-          },
-          supported: false,
-          edgeDistance: 0,
+
+          supportBounds,
+          supportPolygon,
+
+          contact:
+            contactReport,
+
+          supported,
+          edgeDistance,
         };
-      }
-
-      const projectedPoint = {
-        x:
-          projectedCenterOfMass[0],
-
-        z:
-          projectedCenterOfMass[2],
-      };
-
-      const supported =
-        isPointInPolygon(
-          projectedPoint,
-          supportPolygon,
-        );
-
-      const edgeDistance =
-        distanceToPolygonEdge(
-          projectedPoint,
-          supportPolygon,
-        );
-
-      return {
+      },
+      [
         centerOfMassLocal,
         centerOfMassWorld,
         projectedCenterOfMass,
         supportBounds,
         supportPolygon,
-        contact: {
-          leftVertexCount:
-            soleContact
-              .leftContact.length,
-          rightVertexCount:
-            soleContact
-              .rightContact.length,
-          totalVertexCount:
-            soleContact
-              .totalVertexCount,
-          type:
-            soleContact.type,
-        },
-        supported,
-        edgeDistance,
-      };
-    }, [
-      centerOfMassLocal,
-      centerOfMassWorld,
-      projectedCenterOfMass,
-      supportBounds,
-      supportPolygon,
-      soleContact,
-    ]);
+        contactReport,
+      ],
+    );
 
   const previousBalanceSignature =
     useRef<string>("");

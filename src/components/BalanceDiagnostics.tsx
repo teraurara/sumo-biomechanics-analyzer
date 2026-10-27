@@ -1,10 +1,42 @@
 import type {
   BalanceReport,
+  FootContactType,
 } from "../models/balanceReport";
 
 interface BalanceDiagnosticsProps {
   report: BalanceReport | null;
   visible: boolean;
+}
+
+
+function contactLabel(
+  type: FootContactType,
+): string {
+  switch (type) {
+    case "fullSole":
+      return "全面接地";
+
+    case "toe":
+      return "つま先接地";
+
+    case "heel":
+      return "踵接地";
+
+    case "medialEdge":
+      return "内側縁接地";
+
+    case "lateralEdge":
+      return "外側縁接地";
+
+    case "partialArea":
+      return "部分面接地";
+
+    case "point":
+      return "点接地";
+
+    default:
+      return "非接地";
+  }
 }
 
 export default function BalanceDiagnostics({
@@ -106,6 +138,54 @@ export default function BalanceDiagnostics({
           report.contact
             .rightVertexCount
         }点
+      </div>
+
+      <div
+        style={{
+          marginBottom: 4,
+        }}
+      >
+        左足：
+        {
+          contactLabel(
+            report.contact
+              .left.type,
+          )
+        }
+        {" / "}
+        最短距離
+        {
+          (
+            report.contact
+              .left.minimumDistance *
+            100
+          ).toFixed(1)
+        }
+        cm
+      </div>
+
+      <div
+        style={{
+          marginBottom: 9,
+        }}
+      >
+        右足：
+        {
+          contactLabel(
+            report.contact
+              .right.type,
+          )
+        }
+        {" / "}
+        最短距離
+        {
+          (
+            report.contact
+              .right.minimumDistance *
+            100
+          ).toFixed(1)
+        }
+        cm
       </div>
 
       <div>

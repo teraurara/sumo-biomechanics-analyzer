@@ -9,6 +9,24 @@ export interface SupportBounds {
   maximumZ: number;
 }
 
+export type FootContactType =
+  | "none"
+  | "point"
+  | "toe"
+  | "heel"
+  | "medialEdge"
+  | "lateralEdge"
+  | "partialArea"
+  | "fullSole";
+
+export interface FootContactReport {
+  vertexCount: number;
+  vertexIndices: number[];
+  type: FootContactType;
+  minimumDistance: number;
+  maximumDistance: number;
+}
+
 export interface BalanceReport {
   centerOfMassLocal: Point3D;
   centerOfMassWorld: Point3D;
@@ -27,11 +45,15 @@ export interface BalanceReport {
     leftVertexCount: number;
     rightVertexCount: number;
     totalVertexCount: number;
+
     type:
       | "none"
       | "point"
       | "line"
       | "area";
+
+    left: FootContactReport;
+    right: FootContactReport;
   };
 
   supported: boolean;
