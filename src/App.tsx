@@ -559,6 +559,10 @@ pelvisForwardTilt,
         showCoordinateDiagnostics={
           showCoordinateDiagnostics
         }
+        supportSurfaceY={
+          DOHYO_HEIGHT / 2
+        }
+        contactTolerance={0.015}
         jointEditEnabled={false}
         controlledPose={
           subjectControlledPose

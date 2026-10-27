@@ -27,6 +27,11 @@ export interface BodyKinematics {
     rightFootYawDeg: number;
   };
 
+  soleVertices: {
+    left: Point3D[];
+    right: Point3D[];
+  };
+
   joints: {
     pelvis: Point3D;
     lowerSpine: Point3D;
@@ -290,12 +295,53 @@ function calculateLeg(
         ),
       );
 
+  /*
+   * ArticulatedLegのboxGeometry下面4頂点。
+   * footはbox中心なので、下面はローカルY=-footHeight/2。
+   */
+  const soleVertices =
+    [
+      new THREE.Vector3(
+        -dimensions.footWidth / 2,
+        -footHeight / 2,
+        -dimensions.footLength / 2,
+      ),
+
+      new THREE.Vector3(
+        dimensions.footWidth / 2,
+        -footHeight / 2,
+        -dimensions.footLength / 2,
+      ),
+
+      new THREE.Vector3(
+        dimensions.footWidth / 2,
+        -footHeight / 2,
+        dimensions.footLength / 2,
+      ),
+
+      new THREE.Vector3(
+        -dimensions.footWidth / 2,
+        -footHeight / 2,
+        dimensions.footLength / 2,
+      ),
+    ].map(
+      (vertex) =>
+        foot
+          .clone()
+          .add(
+            vertex.applyQuaternion(
+              ankleQuaternion,
+            ),
+          ),
+    );
+
   return {
     knee,
     ankle,
     foot,
     footQuaternion:
       ankleQuaternion.clone(),
+    soleVertices,
 
     thighCenter:
       pointOnSegment(
@@ -698,6 +744,18 @@ export function calculateBodyKinematics({
       rightFootYawDeg:
         THREE.MathUtils.radToDeg(
           rightFootEuler.y,
+        ),
+    },
+
+    soleVertices: {
+      left:
+        leftLeg.soleVertices.map(
+          toPoint3D,
+        ),
+
+      right:
+        rightLeg.soleVertices.map(
+          toPoint3D,
         ),
     },
 

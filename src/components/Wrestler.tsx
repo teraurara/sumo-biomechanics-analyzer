@@ -45,7 +45,6 @@ import {
 
 import {
   convexHull,
-  createFootRectangle,
   distanceToPolygonEdge,
   isPointInPolygon,
 } from "../utils/supportGeometry";
@@ -84,6 +83,8 @@ interface WrestlerProps {
   onBalanceReport?: (report: BalanceReport) => void;
   onJointSelect?: (jointName: string) => void;
   showCoordinateDiagnostics?: boolean;
+  supportSurfaceY?: number;
+  contactTolerance?: number;
   pelvisHeightOffset?: number;
   pelvisLateralOffset?: number;
   lowerSpineSideBend?: number;
@@ -107,6 +108,8 @@ export default function Wrestler({
   onBalanceReport,
   onJointSelect,
   showCoordinateDiagnostics = false,
+  supportSurfaceY = 0.1,
+  contactTolerance = 0.015,
   pelvisHeightOffset = 0,
   pelvisLateralOffset = 0,
   lowerSpineSideBend = 0,
@@ -579,42 +582,6 @@ export default function Wrestler({
       rotatedSecondaryFoot.z,
   ];
 
-  const rotatedLeftFoot =
-    new THREE.Vector3(
-      ...calculatedLeftFoot,
-    ).applyQuaternion(
-      alignedRootQuaternion,
-    );
-
-  const rotatedRightFoot =
-    new THREE.Vector3(
-      ...calculatedRightFoot,
-    ).applyQuaternion(
-      alignedRootQuaternion,
-    );
-
-  const leftFootWorld: Point3D = [
-    alignedPosition[0] +
-      rotatedLeftFoot.x,
-
-    alignedPosition[1] +
-      rotatedLeftFoot.y,
-
-    alignedPosition[2] +
-      rotatedLeftFoot.z,
-  ];
-
-  const rightFootWorld: Point3D = [
-    alignedPosition[0] +
-      rotatedRightFoot.x,
-
-    alignedPosition[1] +
-      rotatedRightFoot.y,
-
-    alignedPosition[2] +
-      rotatedRightFoot.z,
-  ];
-
   const secondaryFootError =
     supportEnabled
       ? Math.sqrt(
@@ -1061,106 +1028,120 @@ export default function Wrestler({
       alignedRootQuaternion,
     ]);
 
-  const rootYawDeg =
-    THREE.MathUtils.radToDeg(
-      alignedRotation[1],
-    );
+  const transformPointToWorld = (
+    point: Point3D,
+  ): Point3D => {
+    const transformed =
+      new THREE.Vector3(
+        ...point,
+      ).applyQuaternion(
+        alignedRootQuaternion,
+      );
 
-  const leftFootWorldYawDeg =
-    normalizeAngleDifference(
-      bodyKinematics
-        .orientations
-        .leftFootYawDeg +
-      rootYawDeg,
-    );
+    return [
+      alignedPosition[0] +
+        transformed.x,
 
-  const rightFootWorldYawDeg =
-    normalizeAngleDifference(
-      bodyKinematics
-        .orientations
-        .rightFootYawDeg +
-      rootYawDeg,
-    );
+      alignedPosition[1] +
+        transformed.y,
 
-  const supportPolygon =
+      alignedPosition[2] +
+        transformed.z,
+    ];
+  };
+
+  const leftSoleWorld =
+    bodyKinematics
+      .soleVertices.left.map(
+        transformPointToWorld,
+      );
+
+  const rightSoleWorld =
+    bodyKinematics
+      .soleVertices.right.map(
+        transformPointToWorld,
+      );
+
+  const soleContact =
     useMemo(
       () => {
-        if (
-          !supportEnabled ||
-          !supportPlacement
-        ) {
-          return [];
-        }
+        const isContactVertex = (
+          point: Point3D,
+        ) =>
+          Math.abs(
+            point[1] -
+            supportSurfaceY,
+          ) <= contactTolerance;
 
-        const leftCorners =
-          createFootRectangle({
-            centerX:
-              leftFootWorld[0],
+        const leftContact =
+          leftSoleWorld.filter(
+            isContactVertex,
+          );
 
-            centerZ:
-              leftFootWorld[2],
+        const rightContact =
+          rightSoleWorld.filter(
+            isContactVertex,
+          );
 
-            width:
-              dimensions.footWidth,
+        const mode =
+          supportPlacement?.mode ??
+          "none";
 
-            length:
-              dimensions.footLength,
+        const selectedPoints =
+          mode === "left"
+            ? leftContact
+            : mode === "right"
+              ? rightContact
+              : mode === "none"
+                ? []
+                : [
+                    ...leftContact,
+                    ...rightContact,
+                  ];
 
-            yawDeg:
-              leftFootWorldYawDeg,
-          });
+        const points2D =
+          selectedPoints.map(
+            (point) => ({
+              x: point[0],
+              z: point[2],
+            }),
+          );
 
-        const rightCorners =
-          createFootRectangle({
-            centerX:
-              rightFootWorld[0],
+        const polygon =
+          points2D.length >= 3
+            ? convexHull(points2D)
+            : points2D;
 
-            centerZ:
-              rightFootWorld[2],
+        const type:
+          BalanceReport["contact"]["type"] =
+            points2D.length === 0
+              ? "none"
+              : points2D.length === 1
+                ? "point"
+                : points2D.length === 2
+                  ? "line"
+                  : "area";
 
-            width:
-              dimensions.footWidth,
-
-            length:
-              dimensions.footLength,
-
-            yawDeg:
-              rightFootWorldYawDeg,
-          });
-
-        if (
-          supportPlacement.mode ===
-            "left"
-        ) {
-          return leftCorners;
-        }
-
-        if (
-          supportPlacement.mode ===
-            "right"
-        ) {
-          return rightCorners;
-        }
-
-        return convexHull([
-          ...leftCorners,
-          ...rightCorners,
-        ]);
+        return {
+          leftContact,
+          rightContact,
+          polygon,
+          type,
+          totalVertexCount:
+            points2D.length,
+        };
       },
       [
-        supportEnabled,
+        leftSoleWorld,
+        rightSoleWorld,
         supportPlacement?.mode,
-        leftFootWorld[0],
-        leftFootWorld[2],
-        rightFootWorld[0],
-        rightFootWorld[2],
-        leftFootWorldYawDeg,
-        rightFootWorldYawDeg,
-        dimensions.footWidth,
-        dimensions.footLength,
+        supportSurfaceY,
+        contactTolerance,
       ],
     );
 
+  const supportPolygon =
+    soleContact.polygon;
   const supportBounds =
     useMemo<SupportBounds | null>(
       () => {
@@ -1222,6 +1203,19 @@ export default function Wrestler({
           projectedCenterOfMass,
           supportBounds: null,
           supportPolygon: [],
+          contact: {
+            leftVertexCount:
+              soleContact
+                .leftContact.length,
+            rightVertexCount:
+              soleContact
+                .rightContact.length,
+            totalVertexCount:
+              soleContact
+                .totalVertexCount,
+            type:
+              soleContact.type,
+          },
           supported: false,
           edgeDistance: 0,
         };
@@ -1253,6 +1247,19 @@ export default function Wrestler({
         projectedCenterOfMass,
         supportBounds,
         supportPolygon,
+        contact: {
+          leftVertexCount:
+            soleContact
+              .leftContact.length,
+          rightVertexCount:
+            soleContact
+              .rightContact.length,
+          totalVertexCount:
+            soleContact
+              .totalVertexCount,
+          type:
+            soleContact.type,
+        },
         supported,
         edgeDistance,
       };
@@ -1262,6 +1269,7 @@ export default function Wrestler({
       projectedCenterOfMass,
       supportBounds,
       supportPolygon,
+      soleContact,
     ]);
 
   const previousBalanceSignature =

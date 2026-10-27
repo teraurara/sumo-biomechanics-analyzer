@@ -72,6 +72,42 @@ export default function BalanceDiagnostics({
         {status}
       </div>
 
+      <div
+        style={{
+          marginBottom: 8,
+          color:
+            report.contact.type ===
+              "area"
+              ? "#70e0a0"
+              : report.contact.type ===
+                  "none"
+                ? "#ff7777"
+                : "#ffd84d",
+        }}
+      >
+        接触状態：
+        {
+          report.contact.type ===
+            "area"
+            ? "面支持"
+            : report.contact.type ===
+                "line"
+              ? "線支持"
+              : report.contact.type ===
+                  "point"
+                ? "点支持"
+                : "非接地"
+        }
+        {" / "}
+        左{
+          report.contact
+            .leftVertexCount
+        }点・右{
+          report.contact
+            .rightVertexCount
+        }点
+      </div>
+
       <div>
         重心 X：
         {report.centerOfMassWorld[0]

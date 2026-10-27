@@ -23,6 +23,17 @@ export interface BalanceReport {
     z: number;
   }>;
 
+  contact: {
+    leftVertexCount: number;
+    rightVertexCount: number;
+    totalVertexCount: number;
+    type:
+      | "none"
+      | "point"
+      | "line"
+      | "area";
+  };
+
   supported: boolean;
   edgeDistance: number;
 }

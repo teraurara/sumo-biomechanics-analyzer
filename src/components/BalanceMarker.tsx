@@ -30,10 +30,6 @@ export default function BalanceMarker({
   report,
   visible,
 }: BalanceMarkerProps) {
-  if (!visible || !report) {
-    return null;
-  }
-
   const supportShape =
     useMemo(() => {
       if (
@@ -76,6 +72,10 @@ export default function BalanceMarker({
     }, [
       report,
     ]);
+
+  if (!visible || !report) {
+    return null;
+  }
 
   const color =
     getStatusColor(report);

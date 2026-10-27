@@ -1,0 +1,118 @@
+import type {
+  BalanceReport,
+} from "../models/balanceReport";
+
+interface BalanceDiagnosticsProps {
+  report: BalanceReport | null;
+  visible: boolean;
+}
+
+export default function BalanceDiagnostics({
+  report,
+  visible,
+}: BalanceDiagnosticsProps) {
+  if (!visible || !report) {
+    return null;
+  }
+
+  const status =
+    !report.supported
+      ? "支持基底面外"
+      : report.edgeDistance < 0.1
+        ? "基底面の縁付近"
+        : "支持基底面内";
+
+  const statusColor =
+    !report.supported
+      ? "#ff7777"
+      : report.edgeDistance < 0.1
+        ? "#ffd84d"
+        : "#70e0a0";
+
+  return (
+    <section
+      style={{
+        position: "fixed",
+        right: 16,
+        bottom: 16,
+        zIndex: 1000,
+        width:
+          "min(310px, calc(100vw - 32px))",
+        padding: 14,
+        borderRadius: 10,
+        background:
+          "rgba(18, 23, 30, 0.94)",
+        border:
+          "1px solid rgba(255,255,255,0.18)",
+        boxShadow:
+          "0 10px 28px rgba(0,0,0,0.38)",
+        color: "#ffffff",
+        fontFamily:
+          "system-ui, sans-serif",
+        fontSize: 13,
+      }}
+      aria-live="polite"
+    >
+      <strong
+        style={{
+          display: "block",
+          marginBottom: 10,
+        }}
+      >
+        静的安定性
+      </strong>
+
+      <div
+        style={{
+          color: statusColor,
+          fontWeight: 700,
+          marginBottom: 8,
+        }}
+      >
+        {status}
+      </div>
+
+      <div>
+        重心 X：
+        {report.centerOfMassWorld[0]
+          .toFixed(3)} m
+      </div>
+
+      <div>
+        重心 Y：
+        {report.centerOfMassWorld[1]
+          .toFixed(3)} m
+      </div>
+
+      <div>
+        重心 Z：
+        {report.centerOfMassWorld[2]
+          .toFixed(3)} m
+      </div>
+
+      <div
+        style={{
+          marginTop: 7,
+        }}
+      >
+        最寄りの支持端まで：
+        {(report.edgeDistance * 100)
+          .toFixed(1)} cm
+      </div>
+
+      <p
+        style={{
+          margin:
+            "10px 0 0",
+          color:
+            "rgba(255,255,255,0.67)",
+          lineHeight: 1.45,
+        }}
+      >
+        現在は静的な幾何判定です。
+        地面反力、運動速度、相手から受ける力は
+        まだ含みません。
+      </p>
+    </section>
+  );
+}
