@@ -281,6 +281,7 @@ export default function App() {
   const {
     operationMode,
     showCoordinateDiagnostics,
+    contactToleranceCm,
   } = useControls(
     "操作",
     {
@@ -296,6 +297,14 @@ export default function App() {
       showCoordinateDiagnostics: {
         value: false,
         label: "座標差を表示",
+      },
+
+      contactToleranceCm: {
+        value: 1.5,
+        min: 0.5,
+        max: 5,
+        step: 0.1,
+        label: "接触許容距離 cm",
       },
 
     },
@@ -351,22 +360,12 @@ export default function App() {
     pelvisLateralOffset,
     lowerSpineSideBend,
     upperSpineSideBend,
-pelvisForwardTilt,
+    pelvisForwardTilt,
     pelvisSideTilt,
     pelvisTwist,
   } = useControls(
     "姿勢調整",
     {
-      leftFootGrounded: {
-        value: true,
-        label: "左足 接地固定",
-      },
-
-      rightFootGrounded: {
-        value: true,
-        label: "右足 接地固定",
-      },
-
       pelvisHeightOffset: {
         value: 0,
         min: -0.45,
@@ -562,7 +561,9 @@ pelvisForwardTilt,
         supportSurfaceY={
           DOHYO_HEIGHT / 2
         }
-        contactTolerance={0.015}
+        contactTolerance={
+          contactToleranceCm / 100
+        }
         jointEditEnabled={false}
         controlledPose={
           subjectControlledPose
