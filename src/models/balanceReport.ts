@@ -42,6 +42,10 @@ export interface BalanceReport {
   }>;
 
   contact: {
+    activePoints: Point3D[];
+    leftPoints: Point3D[];
+    rightPoints: Point3D[];
+
     leftVertexCount: number;
     rightVertexCount: number;
     totalVertexCount: number;

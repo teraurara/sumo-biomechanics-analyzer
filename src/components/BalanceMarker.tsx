@@ -34,6 +34,8 @@ export default function BalanceMarker({
     useMemo(() => {
       if (
         !report ||
+        report.contact.type !==
+          "area" ||
         report.supportPolygon.length <
           3
       ) {
@@ -86,8 +88,116 @@ export default function BalanceMarker({
   const projected =
     report.projectedCenterOfMass;
 
+  const activePoints =
+    report.contact.activePoints;
+
   return (
     <group>
+      {report.contact.leftPoints.map(
+        (point, index) => (
+          <mesh
+            key={`left-contact-${index}`}
+            position={[
+              point[0],
+              point[1] + 0.018,
+              point[2],
+            ]}
+            renderOrder={35}
+          >
+            <sphereGeometry
+              args={[
+                0.026,
+                14,
+                14,
+              ]}
+            />
+
+            <meshBasicMaterial
+              color="#36c6b0"
+              depthTest={false}
+            />
+          </mesh>
+        ),
+      )}
+
+      {report.contact.rightPoints.map(
+        (point, index) => (
+          <mesh
+            key={`right-contact-${index}`}
+            position={[
+              point[0],
+              point[1] + 0.018,
+              point[2],
+            ]}
+            renderOrder={35}
+          >
+            <sphereGeometry
+              args={[
+                0.026,
+                14,
+                14,
+              ]}
+            />
+
+            <meshBasicMaterial
+              color="#00bfff"
+              depthTest={false}
+            />
+          </mesh>
+        ),
+      )}
+
+      {activePoints.length === 1 && (
+        <mesh
+          position={[
+            activePoints[0][0],
+            activePoints[0][1] +
+              0.012,
+            activePoints[0][2],
+          ]}
+          rotation={[
+            -Math.PI / 2,
+            0,
+            0,
+          ]}
+          renderOrder={36}
+        >
+          <ringGeometry
+            args={[
+              0.05,
+              0.075,
+              24,
+            ]}
+          />
+
+          <meshBasicMaterial
+            color="#ff8c00"
+            depthTest={false}
+          />
+        </mesh>
+      )}
+
+      {activePoints.length === 2 && (
+        <Line
+          points={[
+            [
+              activePoints[0][0],
+              activePoints[0][1] +
+                0.014,
+              activePoints[0][2],
+            ],
+            [
+              activePoints[1][0],
+              activePoints[1][1] +
+                0.014,
+              activePoints[1][2],
+            ],
+          ]}
+          color="#ffd84d"
+          lineWidth={6}
+          depthTest={false}
+        />
+      )}
       <mesh
         position={center}
         renderOrder={30}

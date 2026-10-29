@@ -1259,6 +1259,11 @@ export default function Wrestler({
         return {
           left,
           right,
+
+          selectedPoints: [
+            ...selectedPoints,
+          ],
+
           polygon,
           type,
 
@@ -1332,6 +1337,36 @@ export default function Wrestler({
   const contactReport =
     useMemo<BalanceReport["contact"]>(
       () => ({
+      activePoints:
+        soleContact
+          .selectedPoints.map(
+            (point) => [
+              point[0],
+              point[1],
+              point[2],
+            ] as Point3D,
+          ),
+
+      leftPoints:
+        soleContact
+          .left.points.map(
+            (point) => [
+              point[0],
+              point[1],
+              point[2],
+            ] as Point3D,
+          ),
+
+      rightPoints:
+        soleContact
+          .right.points.map(
+            (point) => [
+              point[0],
+              point[1],
+              point[2],
+            ] as Point3D,
+          ),
+
       leftVertexCount:
         soleContact
           .left.points.length,
@@ -1490,6 +1525,23 @@ export default function Wrestler({
         ?.minimumZ ?? 0,
       balanceReport.supportBounds
         ?.maximumZ ?? 0,
+
+      balanceReport.contact
+        .leftVertexCount,
+
+      balanceReport.contact
+        .rightVertexCount,
+
+      balanceReport.contact.type,
+
+      ...balanceReport.contact
+        .activePoints.flatMap(
+          (point) => [
+            point[0],
+            point[1],
+            point[2],
+          ],
+        ),
     ]
       .map((value) =>
         Number(value).toFixed(6),
