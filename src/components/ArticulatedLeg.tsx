@@ -118,7 +118,6 @@ function SelectableJoint({
 
 
 export default function ArticulatedLeg({
-  role,
   side,
   hip,
   parentRotation = [
@@ -174,7 +173,6 @@ export default function ArticulatedLeg({
     selectedJoint === ankleName;
 
   const editable =
-    role === "subject" &&
     jointEditEnabled &&
     !grounded &&
     (

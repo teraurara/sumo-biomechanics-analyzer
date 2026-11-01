@@ -464,12 +464,16 @@ export function calculateBodyKinematics({
       neckQuaternion,
     );
 
+  /*
+   * 力士本人の左側をローカル+X、
+   * 右側をローカル-Xとして扱う。
+   */
   const leftShoulder =
     upperSpine
       .clone()
       .add(
         new THREE.Vector3(
-          -shoulderHalfWidth,
+          shoulderHalfWidth,
           0,
           0,
         ).applyQuaternion(
@@ -482,7 +486,7 @@ export function calculateBodyKinematics({
       .clone()
       .add(
         new THREE.Vector3(
-          shoulderHalfWidth,
+          -shoulderHalfWidth,
           0,
           0,
         ).applyQuaternion(
@@ -515,7 +519,7 @@ export function calculateBodyKinematics({
       .clone()
       .add(
         new THREE.Vector3(
-          -hipHalfWidth,
+          hipHalfWidth,
           -0.02,
           0,
         ).applyQuaternion(
@@ -528,7 +532,7 @@ export function calculateBodyKinematics({
       .clone()
       .add(
         new THREE.Vector3(
-          hipHalfWidth,
+          -hipHalfWidth,
           -0.02,
           0,
         ).applyQuaternion(

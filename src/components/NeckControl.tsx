@@ -45,7 +45,6 @@ export default function NeckControl({
   color,
   selectedJoint,
   jointEditEnabled,
-  role,
   rotation,
   onSelect,
   onRotationChange,
@@ -56,7 +55,6 @@ export default function NeckControl({
     selectedJoint === name;
 
   const editable =
-    role === "subject" &&
     jointEditEnabled &&
     selected;
 

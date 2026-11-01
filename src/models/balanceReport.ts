@@ -25,6 +25,9 @@ export interface FootContactReport {
   type: FootContactType;
   minimumDistance: number;
   maximumDistance: number;
+  edgePointCount: number;
+  contactPointCount: number;
+  penetrationDepth: number;
 }
 
 export interface BalanceReport {
@@ -60,6 +63,7 @@ export interface BalanceReport {
     right: FootContactReport;
   };
 
+  verticalCorrection: number;
   supported: boolean;
   edgeDistance: number;
 }

@@ -46,7 +46,6 @@ export default function SpineControl({
   color,
   selectedJoint,
   jointEditEnabled,
-  role,
   rotation,
   onSelect,
   onRotationChange,
@@ -56,7 +55,6 @@ export default function SpineControl({
     selectedJoint === name;
 
   const editable =
-    role === "subject" &&
     jointEditEnabled &&
     selected;
 

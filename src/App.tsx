@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -6,7 +7,17 @@ import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import Wrestler from "./components/Wrestler";
+import WorkspaceToolbar, {
+  type WorkspaceViewMode,
+} from "./components/WorkspaceToolbar";
 import SelectedJointPanel from "./components/SelectedJointPanel";
+import JointTargetSelector
+  from "./components/JointTargetSelector";
+import PoseArrayPanel
+  from "./components/PoseArrayPanel";
+import PelvisControlPanel, {
+  type PelvisControlValues,
+} from "./components/PelvisControlPanel";
 import SupportTargetMarker from "./components/SupportTargetMarker";
 import SupportDiagnostics from "./components/SupportDiagnostics";
 import SupportErrorMarker from "./components/SupportErrorMarker";
@@ -16,10 +27,30 @@ import BalanceMarker
 import BalanceDiagnostics
   from "./components/BalanceDiagnostics";
 
+import StaticLoadDiagnostics
+  from "./components/StaticLoadDiagnostics";
+
+import SubjectAnomalyDiagnostics
+  from "./components/SubjectAnomalyDiagnostics";
+
+import {
+  detectSubjectAnomalies,
+} from "./utils/subjectAnomalyDetection";
+
+import GroundReactionForceMarker
+  from "./components/GroundReactionForceMarker";
+
+import {
+  calculateStaticLoadDistribution,
+} from "./utils/staticLoadDistribution";
+
 import type {
   BalanceReport,
 } from "./models/balanceReport";
-import { useControls } from "leva";
+import {
+  Leva,
+  useControls,
+} from "leva";
 import {
   DEFAULT_POSE_PARAMETERS,
   createPoseFromParameters,
@@ -243,7 +274,87 @@ export default function App() {
     null,
   );
 
+  /*
+   * 客体は主体のLeva状態から完全に分離する。
+   */
+  const [
+    objectPoseParameters,
+    setObjectPoseParameters,
+  ] = useState<PoseParameters>(
+    () => ({
+      ...DEFAULT_POSE_PARAMETERS,
+      supportMode: "none",
+    }),
+  );
+
+  const [
+    objectPelvisValues,
+    setObjectPelvisValues,
+  ] = useState<
+    PelvisControlValues & {
+      lowerSpineSideBend: number;
+      upperSpineSideBend: number;
+    }
+  >({
+    pelvisHeightOffset: 0,
+    pelvisLateralOffset: 0,
+    pelvisForwardOffset: 0,
+    pelvisForwardTilt: 0,
+    pelvisSideTilt: 0,
+    pelvisTwist: 0,
+    lowerSpineSideBend: 0,
+    upperSpineSideBend: 0,
+  });
+
+  const [
+    activeWrestler,
+    setActiveWrestler,
+  ] = useState<
+    "subject" | "object"
+  >("subject");
+
+  const [
+    viewMode,
+    setViewMode,
+  ] = useState<WorkspaceViewMode>(
+    "edit",
+  );
+
+  const [
+    analysisPanel,
+    setAnalysisPanel,
+  ] = useState<
+    | "none"
+    | "balance"
+    | "load"
+    | "anomaly"
+  >("none");
+
+  const [
+    showForceVectors,
+    setShowForceVectors,
+  ] = useState(false);
+
   const subjectBasePose =
+    useMemo(
+      () =>
+        createDefaultWrestlerPose({
+          leftFootTarget: [
+            0,
+            0,
+            0,
+          ],
+
+          rightFootTarget: [
+            0,
+            0,
+            0,
+          ],
+        }),
+      [],
+    );
+
+  const objectBasePose =
     useMemo(
       () =>
         createDefaultWrestlerPose({
@@ -275,6 +386,19 @@ export default function App() {
       [
         poseParameters,
         subjectBasePose,
+      ],
+    );
+
+  const objectControlledPose =
+    useMemo(
+      () =>
+        createPoseFromParameters(
+          objectPoseParameters,
+          objectBasePose,
+        ),
+      [
+        objectPoseParameters,
+        objectBasePose,
       ],
     );
 
@@ -355,31 +479,34 @@ export default function App() {
       },
     },
   );
-  const {
-    pelvisHeightOffset,
-    pelvisLateralOffset,
-    lowerSpineSideBend,
-    upperSpineSideBend,
-    pelvisForwardTilt,
-    pelvisSideTilt,
-    pelvisTwist,
-  } = useControls(
+  const [
+    pelvisControlValues,
+    setPelvisControlValues,
+  ] = useControls(
     "姿勢調整",
-    {
+    () => ({
       pelvisHeightOffset: {
         value: 0,
         min: -0.45,
-        max: 0.15,
+        max: 0.25,
         step: 0.01,
         label: "骨盤 上下 m",
       },
 
       pelvisLateralOffset: {
         value: 0,
-        min: -0.45,
-        max: 0.45,
+        min: -0.6,
+        max: 0.6,
         step: 0.01,
         label: "骨盤 左右 m",
+      },
+
+      pelvisForwardOffset: {
+        value: 0,
+        min: -0.6,
+        max: 0.6,
+        step: 0.01,
+        label: "骨盤 前後 m",
       },
 
       pelvisForwardTilt: {
@@ -411,7 +538,7 @@ export default function App() {
         min: -60,
         max: 60,
         step: 1,
-        label: "腰椎 側屈 deg",
+        label: "腰椎追加側屈 deg",
       },
 
       upperSpineSideBend: {
@@ -419,14 +546,48 @@ export default function App() {
         min: -60,
         max: 60,
         step: 1,
-        label: "胸椎 側屈 deg",
+        label: "胸椎追加側屈 deg",
       },
+    }),
+  ) as unknown as [
+    PelvisControlValues & {
+      lowerSpineSideBend: number;
+      upperSpineSideBend: number;
     },
-  );
+    (
+      values:
+        Partial<
+          PelvisControlValues & {
+            lowerSpineSideBend:
+              number;
+            upperSpineSideBend:
+              number;
+          }
+        >
+    ) => void,
+  ];
+
+  const {
+    pelvisHeightOffset,
+    pelvisLateralOffset,
+    pelvisForwardOffset,
+    pelvisForwardTilt,
+    pelvisSideTilt,
+    pelvisTwist,
+    lowerSpineSideBend,
+    upperSpineSideBend,
+  } = pelvisControlValues;
 
   const [
     balanceReport,
     setBalanceReport,
+  ] = useState<BalanceReport | null>(
+    null,
+  );
+
+  const [
+    objectBalanceReport,
+    setObjectBalanceReport,
   ] = useState<BalanceReport | null>(
     null,
   );
@@ -438,38 +599,684 @@ export default function App() {
     null,
   );
 
+  const [
+    objectSupportReport,
+    setObjectSupportReport,
+  ] = useState<SupportReport | null>(
+    null,
+  );
+
+  /*
+   * Stage 2A-1:
+   * 次工程で客体Wrestlerへ接続する。
+   */
+
   const selectedSupportMode =
     poseParameters.supportMode as SupportMode;
 
+  const activePoseParameters:
+    PoseParameters =
+      activeWrestler === "subject"
+        ? poseParameters
+        : objectPoseParameters;
+
+  const activePelvisValues =
+    activeWrestler === "subject"
+      ? {
+          pelvisHeightOffset,
+          pelvisLateralOffset,
+          pelvisForwardOffset,
+          pelvisForwardTilt,
+          pelvisSideTilt,
+          pelvisTwist,
+          lowerSpineSideBend,
+          upperSpineSideBend,
+        }
+      : objectPelvisValues;
+
+  const applyActivePosePatch = (
+    patch:
+      Partial<PoseParameters>,
+  ) => {
+    if (
+      activeWrestler === "object"
+    ) {
+      setObjectPoseParameters(
+        (current) => ({
+          ...current,
+          ...patch,
+        }),
+      );
+
+      return;
+    }
+
+    setPoseParameters(
+      patch,
+    );
+  };
+
+  const applyActivePelvisPatch = (
+    patch:
+      Partial<
+        typeof objectPelvisValues
+      >,
+  ) => {
+    if (
+      activeWrestler === "object"
+    ) {
+      setObjectPelvisValues(
+        (current) => ({
+          ...current,
+          ...patch,
+        }),
+      );
+
+      return;
+    }
+
+    setPelvisControlValues(
+      patch,
+    );
+  };
+
+  const preliminaryStaticLoadReport =
+    useMemo(
+      () =>
+        balanceReport
+          ? calculateStaticLoadDistribution(
+              balanceReport,
+              subjectWeightKg,
+            )
+          : null,
+      [
+        balanceReport,
+        subjectWeightKg,
+      ],
+    );
+
+  const subjectAnomalyReport =
+    useMemo(
+      () =>
+        detectSubjectAnomalies({
+          balanceReport,
+          staticLoadReport:
+            preliminaryStaticLoadReport,
+          supportMode:
+            selectedSupportMode,
+          dohyoRadius:
+            DOHYO_RADIUS,
+        }),
+      [
+        balanceReport,
+        preliminaryStaticLoadReport,
+        selectedSupportMode,
+      ],
+    );
+
+  /*
+   * blocking errorがある場合は、
+   * 誤った地面反力を表示しない。
+   */
+  const staticLoadReport =
+    subjectAnomalyReport
+      .hasBlockingError
+      ? null
+      : preliminaryStaticLoadReport;
+
+
+  useEffect(() => {
+    const handleKeyDown = (
+      event: KeyboardEvent,
+    ) => {
+      const target =
+        event.target as
+          HTMLElement | null;
+
+      const typing =
+        target?.tagName ===
+          "INPUT" ||
+        target?.tagName ===
+          "TEXTAREA" ||
+        target?.tagName ===
+          "SELECT";
+
+      if (typing) {
+        return;
+      }
+
+      if (
+        event.key === "Escape"
+      ) {
+        setSelectedJoint(
+          null,
+        );
+
+        setViewMode(
+          "edit",
+        );
+
+        return;
+      }
+
+      if (
+        event.key.toLowerCase() ===
+        "f"
+      ) {
+        setSelectedJoint(
+          null,
+        );
+
+        setViewMode(
+          (current) =>
+            current === "focus"
+              ? "edit"
+              : "focus",
+        );
+      }
+    };
+
+    window.addEventListener(
+      "keydown",
+      handleKeyDown,
+    );
+
+    return () => {
+      window.removeEventListener(
+        "keydown",
+        handleKeyDown,
+      );
+    };
+  }, []);
+
+  const objectSupportMode =
+    objectPoseParameters
+      .supportMode as SupportMode;
+
+  const objectPreliminaryStaticLoadReport =
+    useMemo(
+      () =>
+        objectBalanceReport
+          ? calculateStaticLoadDistribution(
+              objectBalanceReport,
+              objectWeightKg,
+            )
+          : null,
+      [
+        objectBalanceReport,
+        objectWeightKg,
+      ],
+    );
+
+  const objectAnomalyReport =
+    useMemo(
+      () =>
+        detectSubjectAnomalies({
+          balanceReport:
+            objectBalanceReport,
+
+          staticLoadReport:
+            objectPreliminaryStaticLoadReport,
+
+          supportMode:
+            objectSupportMode,
+
+          dohyoRadius:
+            DOHYO_RADIUS,
+        }),
+      [
+        objectBalanceReport,
+        objectPreliminaryStaticLoadReport,
+        objectSupportMode,
+      ],
+    );
+
+  const objectStaticLoadReport =
+    objectAnomalyReport
+      .hasBlockingError
+      ? null
+      : objectPreliminaryStaticLoadReport;
+
+  /*
+   * 次工程で荷重・異常診断パネルへ接続する。
+   */
+
+  const activeStaticLoadReport =
+    activeWrestler === "subject"
+      ? staticLoadReport
+      : objectStaticLoadReport;
+
+  const activeSupportMode =
+    activeWrestler === "subject"
+      ? selectedSupportMode
+      : objectSupportMode;
+
+  const activeAnomalyReport =
+    activeWrestler === "subject"
+      ? subjectAnomalyReport
+      : objectAnomalyReport;
+
+  const activeSupportReport =
+    activeWrestler === "subject"
+      ? supportReport
+      : objectSupportReport;
+
+  const activeBalanceReport =
+    activeWrestler === "subject"
+      ? balanceReport
+      : objectBalanceReport;
+
   return (
     <>
+      {viewMode === "edit" && (
+      <JointTargetSelector
+        activeWrestler={
+          activeWrestler
+        }
+        selectedJoint={
+          selectedJoint
+        }
+        onSelectJoint={(
+          jointName,
+        ) => {
+          setSelectedJoint(
+            jointName,
+          );
+        }}
+      />
+      )}
+
+      <Leva
+        hidden={
+          viewMode !== "edit" ||
+          activeWrestler !==
+            "subject"
+        }
+        collapsed
+        hideCopyButton
+        titleBar={{
+          title:
+            "主体力士設定",
+
+          drag: true,
+          filter: false,
+        }}
+      />
+
+      <WorkspaceToolbar
+        activeWrestler={
+          activeWrestler
+        }
+        onActiveWrestlerChange={(
+          target,
+        ) => {
+          setActiveWrestler(
+            target,
+          );
+
+          setSelectedJoint(
+            null,
+          );
+        }}
+        viewMode={
+          viewMode
+        }
+        onViewModeChange={(
+          mode,
+        ) => {
+          setViewMode(
+            mode,
+          );
+
+          if (
+            mode !== "edit"
+          ) {
+            setSelectedJoint(
+              null,
+            );
+          }
+
+          if (
+            mode !==
+              "analysis"
+          ) {
+            setShowForceVectors(
+              false,
+            );
+          }
+        }}
+        analysisPanel={
+          analysisPanel
+        }
+        onAnalysisPanelChange={
+          setAnalysisPanel
+        }
+        showForceVectors={
+          showForceVectors
+        }
+        onShowForceVectorsChange={
+          setShowForceVectors
+        }
+      />
+
+      {viewMode === "analysis" &&
+      analysisPanel === "anomaly" && (
+      <SubjectAnomalyDiagnostics
+        report={
+          activeAnomalyReport
+        }
+      />
+      )}
+
+      {viewMode === "analysis" &&
+      analysisPanel === "load" && (
+      <StaticLoadDiagnostics
+        report={
+          activeStaticLoadReport
+        }
+        visible={
+          activeSupportMode !==
+            "none"
+        }
+      />
+      )}
+
+      {viewMode === "analysis" &&
+      analysisPanel === "balance" && (
       <BalanceDiagnostics
-        report={balanceReport}
+        report={
+          activeBalanceReport
+        }
         visible={
           selectedSupportMode !== "none"
         }
       />
+      )}
 
       <SupportDiagnostics
-        report={supportReport}
+        report={
+          activeSupportReport
+        }
         visible={
-          selectedSupportMode ===
+          activeSupportMode ===
             "bothLeftPriority" ||
-          selectedSupportMode ===
+          activeSupportMode ===
             "bothRightPriority"
         }
       />
 
-      <SelectedJointPanel
-        selectedJoint={selectedJoint}
-        values={poseParameters}
-        onChange={(patch) =>
-          setPoseParameters(patch)
+      {viewMode === "edit" && (
+      <div
+        style={{
+          position: "fixed",
+          left: 16,
+          top: 76,
+          zIndex: 999,
+          display: "flex",
+          gap: 8,
+          flexWrap: "wrap",
+          maxWidth:
+            "calc(100vw - 32px)",
+          pointerEvents: "auto",
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            const posePatch:
+              Partial<PoseParameters> = {
+                ...DEFAULT_POSE_PARAMETERS,
+              };
+
+            setPoseParameters(
+              posePatch,
+            );
+
+            setPelvisControlValues({
+              pelvisHeightOffset: 0,
+              pelvisLateralOffset: 0,
+              pelvisForwardOffset: 0,
+              pelvisForwardTilt: 0,
+              pelvisSideTilt: 0,
+              pelvisTwist: 0,
+              lowerSpineSideBend: 0,
+              upperSpineSideBend: 0,
+            });
+
+            setSelectedJoint(null);
+          }}
+          style={{
+            border:
+              "1px solid rgba(255,255,255,0.2)",
+            borderRadius: 7,
+            padding: "7px 10px",
+            background:
+              "rgba(20,24,30,0.9)",
+            color: "#ffffff",
+            cursor: "pointer",
+          }}
+        >
+          全身リセット
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setPoseParameters({
+              supportMode:
+                DEFAULT_POSE_PARAMETERS
+                  .supportMode,
+
+              supportFootX:
+                DEFAULT_POSE_PARAMETERS
+                  .supportFootX,
+
+              supportFootZ:
+                DEFAULT_POSE_PARAMETERS
+                  .supportFootZ,
+
+              supportFootYaw:
+                DEFAULT_POSE_PARAMETERS
+                  .supportFootYaw,
+
+              secondarySupportFootX:
+                DEFAULT_POSE_PARAMETERS
+                  .secondarySupportFootX,
+
+              secondarySupportFootZ:
+                DEFAULT_POSE_PARAMETERS
+                  .secondarySupportFootZ,
+
+              secondarySupportFootYaw:
+                DEFAULT_POSE_PARAMETERS
+                  .secondarySupportFootYaw,
+            });
+          }}
+          style={{
+            border:
+              "1px solid rgba(255,255,255,0.2)",
+            borderRadius: 7,
+            padding: "7px 10px",
+            background:
+              "rgba(20,24,30,0.9)",
+            color: "#ffffff",
+            cursor: "pointer",
+          }}
+        >
+          支持配置リセット
+        </button>
+      </div>
+      )}
+
+      {viewMode === "edit" && (
+      <PelvisControlPanel
+        key={
+          `pelvis-${activeWrestler}`
         }
-        onClose={() =>
-          setSelectedJoint(null)
+        visible={
+          selectedJoint ===
+          "pelvis"
         }
+        values={{
+          pelvisHeightOffset:
+            activePelvisValues
+              .pelvisHeightOffset,
+
+          pelvisLateralOffset:
+            activePelvisValues
+              .pelvisLateralOffset,
+
+          pelvisForwardOffset:
+            activePelvisValues
+              .pelvisForwardOffset,
+
+          pelvisForwardTilt:
+            activePelvisValues
+              .pelvisForwardTilt,
+
+          pelvisSideTilt:
+            activePelvisValues
+              .pelvisSideTilt,
+
+          pelvisTwist:
+            activePelvisValues
+              .pelvisTwist,
+        }}
+        onChange={(patch) => {
+          applyActivePelvisPatch(
+            patch,
+          );
+        }}
+        onReset={() => {
+          applyActivePelvisPatch({
+            pelvisHeightOffset: 0,
+            pelvisLateralOffset: 0,
+            pelvisForwardOffset: 0,
+            pelvisForwardTilt: 0,
+            pelvisSideTilt: 0,
+            pelvisTwist: 0,
+          });
+        }}
+        onClose={() => {
+          setSelectedJoint(
+            null,
+          );
+        }}
       />
+      )}
+
+      {viewMode === "edit" && (
+      <SelectedJointPanel
+        key={
+          `${activeWrestler}-${selectedJoint ?? "none"}`
+        }
+        selectedJoint={
+          selectedJoint === "pelvis"
+            ? null
+            : selectedJoint
+        }
+        values={
+          activePoseParameters
+        }
+        onChange={(patch) => {
+          applyActivePosePatch(
+            patch,
+          );
+        }}
+        onReset={(keys) => {
+          const patch:
+            Partial<PoseParameters> = {};
+
+          for (const key of keys) {
+            const defaultValue =
+              DEFAULT_POSE_PARAMETERS[
+                key
+              ];
+
+            if (
+              typeof defaultValue ===
+                "number" &&
+              Number.isFinite(
+                defaultValue,
+              )
+            ) {
+              (
+                patch as Record<
+                  string,
+                  number
+                >
+              )[key] =
+                defaultValue;
+            }
+          }
+
+          applyActivePosePatch(
+            patch,
+          );
+        }}
+        onClose={() => {
+          setSelectedJoint(
+            null,
+          );
+        }}
+      />
+      )}
+
+      {viewMode === "edit" && (
+      <PoseArrayPanel
+        key={
+          `pose-array-${activeWrestler}`
+        }
+        poseParameters={
+          activePoseParameters
+        }
+        pelvisValues={{
+          pelvisHeightOffset:
+            activePelvisValues
+              .pelvisHeightOffset,
+
+          pelvisLateralOffset:
+            activePelvisValues
+              .pelvisLateralOffset,
+
+          pelvisForwardOffset:
+            activePelvisValues
+              .pelvisForwardOffset,
+
+          pelvisForwardTilt:
+            activePelvisValues
+              .pelvisForwardTilt,
+
+          pelvisSideTilt:
+            activePelvisValues
+              .pelvisSideTilt,
+
+          pelvisTwist:
+            activePelvisValues
+              .pelvisTwist,
+
+          lowerSpineSideBend:
+            activePelvisValues
+              .lowerSpineSideBend,
+
+          upperSpineSideBend:
+            activePelvisValues
+              .upperSpineSideBend,
+        }}
+        onApplyPose={(patch) => {
+          applyActivePosePatch(
+            patch,
+          );
+        }}
+        onApplyPelvis={(
+          patch,
+        ) => {
+          applyActivePelvisPatch(
+            patch,
+          );
+        }}
+      />
+      )}
 
       <Canvas
       shadows
@@ -497,19 +1304,36 @@ export default function App() {
 
       <Dohyo />
 
-      <BalanceMarker
-        report={balanceReport}
+      <GroundReactionForceMarker
+        report={
+          activeStaticLoadReport
+        }
         visible={
-          selectedSupportMode !== "none"
+          viewMode ===
+            "analysis" &&
+          showForceVectors &&
+          activeSupportMode !==
+            "none"
+        }
+      />
+
+      <BalanceMarker
+        report={
+          activeBalanceReport
+        }
+        visible={
+          activeSupportMode !== "none"
         }
       />
 
       <SupportErrorMarker
-        report={supportReport}
+        report={
+          activeSupportReport
+        }
         visible={
-          selectedSupportMode ===
+          activeSupportMode ===
             "bothLeftPriority" ||
-          selectedSupportMode ===
+          activeSupportMode ===
             "bothRightPriority"
         }
         surfaceY={
@@ -519,35 +1343,49 @@ export default function App() {
       />
 
       <SupportTargetMarker
-        x={poseParameters.supportFootX}
-        y={DOHYO_HEIGHT / 2 + 0.012}
-        z={poseParameters.supportFootZ}
+        x={
+          activePoseParameters
+            .supportFootX
+        }
+        y={
+          DOHYO_HEIGHT / 2 +
+          0.012
+        }
+        z={
+          activePoseParameters
+            .supportFootZ
+        }
         yawDeg={
-          poseParameters.supportFootYaw
+          activePoseParameters
+            .supportFootYaw
         }
         visible={
-          selectedSupportMode !== "none"
+          activeSupportMode !==
+            "none"
         }
       />
 
       <SupportTargetMarker
         x={
-          poseParameters
+          activePoseParameters
             .secondarySupportFootX
         }
-        y={DOHYO_HEIGHT / 2 + 0.016}
+        y={
+          DOHYO_HEIGHT / 2 +
+          0.016
+        }
         z={
-          poseParameters
+          activePoseParameters
             .secondarySupportFootZ
         }
         yawDeg={
-          poseParameters
+          activePoseParameters
             .secondarySupportFootYaw
         }
         visible={
-          selectedSupportMode ===
+          activeSupportMode ===
             "bothLeftPriority" ||
-          selectedSupportMode ===
+          activeSupportMode ===
             "bothRightPriority"
         }
       />
@@ -564,7 +1402,10 @@ export default function App() {
         contactTolerance={
           contactToleranceCm / 100
         }
-        jointEditEnabled={false}
+        jointEditEnabled={
+          activeWrestler ===
+          "subject"
+        }
         controlledPose={
           subjectControlledPose
         }
@@ -599,9 +1440,17 @@ export default function App() {
         onBalanceReport={
           setBalanceReport
         }
-        onJointSelect={
-          setSelectedJoint
-        }
+        onJointSelect={(
+          jointName,
+        ) => {
+          setActiveWrestler(
+            "subject",
+          );
+
+          setSelectedJoint(
+            jointName,
+          );
+        }}
         position={[-0.85, DOHYO_HEIGHT / 2, 0]}
         rotation={[0, Math.PI / 2, 0]}
         heightCm={subjectHeightCm}
@@ -611,6 +1460,9 @@ export default function App() {
         }
         pelvisLateralOffset={
           pelvisLateralOffset
+        }
+        pelvisForwardOffset={
+          pelvisForwardOffset
         }
         lowerSpineSideBend={
           lowerSpineSideBend
@@ -632,11 +1484,78 @@ export default function App() {
 
       <Wrestler
         role="object"
-        jointEditEnabled={false}
-        position={[0.85, DOHYO_HEIGHT / 2, 0]}
-        rotation={[0, -Math.PI / 2, 0]}
-        heightCm={objectHeightCm}
-        weightKg={objectWeightKg}
+        jointEditEnabled={
+          activeWrestler ===
+          "object"
+        }
+        controlledPose={
+          objectControlledPose
+        }
+        onJointSelect={(
+          jointName,
+        ) => {
+          setActiveWrestler(
+            "object",
+          );
+
+          setSelectedJoint(
+            jointName,
+          );
+        }}
+        onSupportReport={
+          setObjectSupportReport
+        }
+        onBalanceReport={
+          setObjectBalanceReport
+        }
+        position={[
+          0.85,
+          DOHYO_HEIGHT / 2,
+          0,
+        ]}
+        rotation={[
+          0,
+          -Math.PI / 2,
+          0,
+        ]}
+        heightCm={
+          objectHeightCm
+        }
+        weightKg={
+          objectWeightKg
+        }
+        pelvisHeightOffset={
+          objectPelvisValues
+            .pelvisHeightOffset
+        }
+        pelvisLateralOffset={
+          objectPelvisValues
+            .pelvisLateralOffset
+        }
+        pelvisForwardOffset={
+          objectPelvisValues
+            .pelvisForwardOffset
+        }
+        lowerSpineSideBend={
+          objectPelvisValues
+            .lowerSpineSideBend
+        }
+        upperSpineSideBend={
+          objectPelvisValues
+            .upperSpineSideBend
+        }
+        pelvisForwardTilt={
+          objectPelvisValues
+            .pelvisForwardTilt
+        }
+        pelvisSideTilt={
+          objectPelvisValues
+            .pelvisSideTilt
+        }
+        pelvisTwist={
+          objectPelvisValues
+            .pelvisTwist
+        }
         color="#d9e8ff"
       />
 

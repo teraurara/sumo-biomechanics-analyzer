@@ -44,6 +44,11 @@ import {
 } from "../utils/bodyKinematics";
 
 import {
+  calculateSoleContactGeometry,
+  deduplicateContactPoints,
+} from "../utils/soleContactGeometry";
+
+import {
   convexHull,
   distanceToPolygonEdge,
   isPointInPolygon,
@@ -152,6 +157,7 @@ interface WrestlerProps {
   contactTolerance?: number;
   pelvisHeightOffset?: number;
   pelvisLateralOffset?: number;
+  pelvisForwardOffset?: number;
   lowerSpineSideBend?: number;
   upperSpineSideBend?: number;
   pelvisTwist?: number;
@@ -177,6 +183,7 @@ export default function Wrestler({
   contactTolerance = 0.015,
   pelvisHeightOffset = 0,
   pelvisLateralOffset = 0,
+  pelvisForwardOffset = 0,
   lowerSpineSideBend = 0,
   upperSpineSideBend = 0,
   pelvisTwist = 0,
@@ -212,12 +219,25 @@ export default function Wrestler({
   const [selectedJoint, setSelectedJoint] =
     useState<string | null>(null);
 
-  const selectJoint = (jointName: string) => {
-    setSelectedJoint(jointName);
-    onJointSelect?.(jointName);
+  const selectJoint = (
+    jointName: string,
+  ) => {
+    /*
+     * 選択通知は主体・客体の双方で行う。
+     * 実際の更新先はApp側で決定する。
+     */
+    setSelectedJoint(
+      jointName,
+    );
+
+    onJointSelect?.(
+      jointName,
+    );
 
     const definition =
-      getJointDefinition(jointName);
+      getJointDefinition(
+        jointName,
+      );
 
     if (!definition) {
       console.log(
@@ -270,26 +290,31 @@ export default function Wrestler({
   const hipHalfWidth = dimensions.hipWidth / 2;
 
 
+  /*
+   * Three.jsローカル座標では、
+   * 力士本人の左側を+X、
+   * 右側を-Xとして扱う。
+   */
   const leftHip: Point3D = [
-    -hipHalfWidth,
-    hipY,
-    0,
-  ];
-
-  const rightHip: Point3D = [
     hipHalfWidth,
     hipY,
     0,
   ];
 
+  const rightHip: Point3D = [
+    -hipHalfWidth,
+    hipY,
+    0,
+  ];
+
   const leftAnkle: Point3D = [
-    -hipHalfWidth * 1.18,
+    hipHalfWidth * 1.18,
     ankleY,
     0,
   ];
 
   const rightAnkle: Point3D = [
-    hipHalfWidth * 1.18,
+    -hipHalfWidth * 1.18,
     ankleY,
     0,
   ];
@@ -316,6 +341,9 @@ export default function Wrestler({
   const upperSpineSelected =
     selectedJoint === "upperSpine";
 
+  const pelvisSelected =
+    selectedJoint === "pelvis";
+
   const lowerBodyChainColor =
     lowerSpineSelected
       ? "#ffd84d"
@@ -330,7 +358,7 @@ export default function Wrestler({
   const pelvisOffset: Point3D = [
     pelvisLateralOffset,
     pelvisHeightOffset,
-    0,
+    pelvisForwardOffset,
   ];
 
   /*
@@ -543,6 +571,47 @@ export default function Wrestler({
       ],
     );
 
+  /*
+   * 支持足の足裏最小Yを求めるための
+   * ローカル順運動学。
+   *
+   * 後段の解析用bodyKinematicsとは独立させ、
+   * 既存コードの宣言順を変更しない。
+   */
+  const supportKinematics =
+    useMemo(
+      () =>
+        calculateBodyKinematics({
+          dimensions,
+          masses,
+          pose: displayPose,
+
+          pelvisPosition:
+            movedPelvis,
+
+          pelvisRotation:
+            pelvisRotationDegrees,
+
+          footHeight,
+          shoulderHalfWidth,
+          hipHalfWidth,
+        }),
+      [
+        dimensions,
+        masses,
+        displayPose,
+        movedPelvis[0],
+        movedPelvis[1],
+        movedPelvis[2],
+        pelvisRotationDegrees[0],
+        pelvisRotationDegrees[1],
+        pelvisRotationDegrees[2],
+        footHeight,
+        shoulderHalfWidth,
+        hipHalfWidth,
+      ],
+    );
+
   const calculatedLeftFoot =
     calculateFreeFootAnchor(
       movedLeftHip,
@@ -609,19 +678,113 @@ export default function Wrestler({
       alignedRootQuaternion,
     );
 
-  const alignedPosition: Point3D =
+  /*
+   * まず主支持足アンカーのX・Zだけを
+   * 目標座標へ合わせる。
+   *
+   * Yは足首中心ではなく、
+   * 支持対象の足裏最小Yから補正する。
+   */
+  const horizontalAlignedPosition:
+    Point3D =
+      supportEnabled
+        ? [
+            supportPlacement.targetX -
+              rotatedPrimaryFoot.x,
+
+            position[1],
+
+            supportPlacement.targetZ -
+              rotatedPrimaryFoot.z,
+          ]
+        : [
+            position[0],
+            position[1],
+            position[2],
+          ];
+
+  const transformSupportPoint = (
+    point: Point3D,
+  ): Point3D => {
+    const transformed =
+      new THREE.Vector3(
+        ...point,
+      ).applyQuaternion(
+        alignedRootQuaternion,
+      );
+
+    return [
+      horizontalAlignedPosition[0] +
+        transformed.x,
+
+      horizontalAlignedPosition[1] +
+        transformed.y,
+
+      horizontalAlignedPosition[2] +
+        transformed.z,
+    ];
+  };
+
+  const provisionalLeftSole =
+    supportKinematics
+      .soleVertices.left.map(
+        transformSupportPoint,
+      );
+
+  const provisionalRightSole =
+    supportKinematics
+      .soleVertices.right.map(
+        transformSupportPoint,
+      );
+
+  /*
+   * 支持モードに応じて、
+   * 鉛直補正の基準とする足裏を選ぶ。
+   *
+   * 片足支持では反対足を含めないため、
+   * 浮脚が土俵へ吸着されない。
+   */
+  const supportSoleVertices:
+    Point3D[] =
+      supportPlacement?.mode ===
+        "left"
+        ? provisionalLeftSole
+        : supportPlacement?.mode ===
+            "right"
+          ? provisionalRightSole
+          : supportPlacement?.mode ===
+                "bothLeftPriority" ||
+              supportPlacement?.mode ===
+                "bothRightPriority"
+            ? [
+                ...provisionalLeftSole,
+                ...provisionalRightSole,
+              ]
+            : [];
+
+  const minimumSupportY =
+    supportSoleVertices.length > 0
+      ? Math.min(
+          ...supportSoleVertices.map(
+            (point) => point[1],
+          ),
+        )
+      : supportSurfaceY;
+
+  const verticalCorrection =
     supportEnabled
-      ? [
-          supportPlacement.targetX -
-            rotatedPrimaryFoot.x,
+      ? supportSurfaceY -
+        minimumSupportY
+      : 0;
 
-          position[1] -
-            rotatedPrimaryFoot.y,
+  const alignedPosition: Point3D = [
+    horizontalAlignedPosition[0],
 
-          supportPlacement.targetZ -
-            rotatedPrimaryFoot.z,
-        ]
-      : position;
+    horizontalAlignedPosition[1] +
+      verticalCorrection,
+
+    horizontalAlignedPosition[2],
+  ];
 
   const secondarySupportFoot =
     supportPlacement?.mode ===
@@ -1130,90 +1293,161 @@ export default function Wrestler({
   const soleContact =
     useMemo(
       () => {
-        const analyzeFoot = (
-          side: "left" | "right",
-          vertices: Point3D[],
-        ) => {
-          const measurements =
-            vertices.map(
-              (
-                point,
-                index,
-              ) => ({
-                point,
-                index,
+        const leftGeometry =
+          calculateSoleContactGeometry(
+            leftSoleWorld,
+            supportSurfaceY,
+            contactTolerance,
+          );
 
-                distance:
-                  Math.abs(
-                    point[1] -
-                    supportSurfaceY,
-                  ),
-              }),
-            );
+        const rightGeometry =
+          calculateSoleContactGeometry(
+            rightSoleWorld,
+            supportSurfaceY,
+            contactTolerance,
+          );
 
-          const contacts =
-            measurements.filter(
-              (item) =>
-                item.distance <=
-                contactTolerance,
-            );
+        const leftIndices =
+          leftGeometry
+            .contactingVertexIndices;
 
-          const distances =
-            measurements.map(
-              (item) =>
-                item.distance,
-            );
+        const rightIndices =
+          rightGeometry
+            .contactingVertexIndices;
 
-          const indices =
-            contacts.map(
-              (item) =>
-                item.index,
-            );
+        const leftType =
+          classifyFootContact(
+            "left",
+            leftIndices,
+          );
 
-          return {
-            side,
+        const rightType =
+          classifyFootContact(
+            "right",
+            rightIndices,
+          );
 
-            points:
-              contacts.map(
-                (item) =>
-                  item.point,
-              ),
+        const left = {
+          side:
+            "left" as const,
 
-            indices,
+          points: [
+            ...leftGeometry
+              .contactPoints,
+          ],
 
-            type:
-              classifyFootContact(
-                side,
-                indices,
-              ),
+          indices: [
+            ...leftIndices,
+          ],
 
-            minimumDistance:
-              distances.length > 0
-                ? Math.min(
-                    ...distances,
-                  )
-                : 0,
+          type:
+            leftType,
 
-            maximumDistance:
-              distances.length > 0
-                ? Math.max(
-                    ...distances,
-                  )
-                : 0,
-          };
+          vertexCount:
+            leftGeometry
+              .contactingVertices
+              .length,
+
+          edgePointCount:
+            leftGeometry
+              .edgeIntersections
+              .length,
+
+          minimumDistance:
+            leftGeometry
+              .vertexMeasurements
+              .length > 0
+              ? Math.min(
+                  ...leftGeometry
+                    .vertexMeasurements
+                    .map(
+                      (measurement) =>
+                        measurement
+                          .absoluteDistance,
+                    ),
+                )
+              : 0,
+
+          maximumDistance:
+            leftGeometry
+              .vertexMeasurements
+              .length > 0
+              ? Math.max(
+                  ...leftGeometry
+                    .vertexMeasurements
+                    .map(
+                      (measurement) =>
+                        measurement
+                          .absoluteDistance,
+                    ),
+                )
+              : 0,
+
+          penetrationDepth:
+            leftGeometry
+              .penetrationDepth,
         };
 
-        const left =
-          analyzeFoot(
-            "left",
-            leftSoleWorld,
-          );
+        const right = {
+          side:
+            "right" as const,
 
-        const right =
-          analyzeFoot(
-            "right",
-            rightSoleWorld,
-          );
+          points: [
+            ...rightGeometry
+              .contactPoints,
+          ],
+
+          indices: [
+            ...rightIndices,
+          ],
+
+          type:
+            rightType,
+
+          vertexCount:
+            rightGeometry
+              .contactingVertices
+              .length,
+
+          edgePointCount:
+            rightGeometry
+              .edgeIntersections
+              .length,
+
+          minimumDistance:
+            rightGeometry
+              .vertexMeasurements
+              .length > 0
+              ? Math.min(
+                  ...rightGeometry
+                    .vertexMeasurements
+                    .map(
+                      (measurement) =>
+                        measurement
+                          .absoluteDistance,
+                    ),
+                )
+              : 0,
+
+          maximumDistance:
+            rightGeometry
+              .vertexMeasurements
+              .length > 0
+              ? Math.max(
+                  ...rightGeometry
+                    .vertexMeasurements
+                    .map(
+                      (measurement) =>
+                        measurement
+                          .absoluteDistance,
+                    ),
+                )
+              : 0,
+
+          penetrationDepth:
+            rightGeometry
+              .penetrationDepth,
+        };
 
         const mode =
           supportPlacement?.mode ??
@@ -1231,8 +1465,13 @@ export default function Wrestler({
                     ...right.points,
                   ];
 
+        const uniqueSelectedPoints =
+          deduplicateContactPoints(
+            selectedPoints,
+          );
+
         const points2D =
-          selectedPoints.map(
+          uniqueSelectedPoints.map(
             (point) => ({
               x: point[0],
               z: point[2],
@@ -1247,7 +1486,9 @@ export default function Wrestler({
             : points2D;
 
         const type:
-          BalanceReport["contact"]["type"] =
+          BalanceReport[
+            "contact"
+          ]["type"] =
             points2D.length === 0
               ? "none"
               : points2D.length === 1
@@ -1260,15 +1501,18 @@ export default function Wrestler({
           left,
           right,
 
-          selectedPoints: [
-            ...selectedPoints,
-          ],
+          selectedPoints:
+            uniqueSelectedPoints,
 
           polygon,
           type,
 
           totalVertexCount:
-            points2D.length,
+            left.vertexCount +
+            right.vertexCount,
+
+          totalContactPointCount:
+            uniqueSelectedPoints.length,
         };
       },
       [
@@ -1337,97 +1581,121 @@ export default function Wrestler({
   const contactReport =
     useMemo<BalanceReport["contact"]>(
       () => ({
-      activePoints:
-        soleContact
-          .selectedPoints.map(
-            (point) => [
-              point[0],
-              point[1],
-              point[2],
-            ] as Point3D,
-          ),
-
-      leftPoints:
-        soleContact
-          .left.points.map(
-            (point) => [
-              point[0],
-              point[1],
-              point[2],
-            ] as Point3D,
-          ),
-
-      rightPoints:
-        soleContact
-          .right.points.map(
-            (point) => [
-              point[0],
-              point[1],
-              point[2],
-            ] as Point3D,
-          ),
-
-      leftVertexCount:
-        soleContact
-          .left.points.length,
-
-      rightVertexCount:
-        soleContact
-          .right.points.length,
-
-      totalVertexCount:
-        soleContact
-          .totalVertexCount,
-
-      type:
-        soleContact.type,
-
-      left: {
-        vertexCount:
+        activePoints:
           soleContact
-            .left.points.length,
+            .selectedPoints.map(
+              (point) => [
+                point[0],
+                point[1],
+                point[2],
+              ] as Point3D,
+            ),
 
-        vertexIndices: [
-          ...soleContact
-            .left.indices,
-        ],
+        leftPoints:
+          soleContact
+            .left.points.map(
+              (point) => [
+                point[0],
+                point[1],
+                point[2],
+              ] as Point3D,
+            ),
+
+        rightPoints:
+          soleContact
+            .right.points.map(
+              (point) => [
+                point[0],
+                point[1],
+                point[2],
+              ] as Point3D,
+            ),
+
+        leftVertexCount:
+          soleContact
+            .left.vertexCount,
+
+        rightVertexCount:
+          soleContact
+            .right.vertexCount,
+
+        totalVertexCount:
+          soleContact
+            .totalVertexCount,
 
         type:
-          soleContact
-            .left.type,
+          soleContact.type,
 
-        minimumDistance:
-          soleContact
-            .left.minimumDistance,
+        left: {
+          vertexCount:
+            soleContact
+              .left.vertexCount,
 
-        maximumDistance:
-          soleContact
-            .left.maximumDistance,
-      },
+          edgePointCount:
+            soleContact
+              .left.edgePointCount,
 
-      right: {
-        vertexCount:
-          soleContact
-            .right.points.length,
+          contactPointCount:
+            soleContact
+              .left.points.length,
 
-        vertexIndices: [
-          ...soleContact
-            .right.indices,
-        ],
+          vertexIndices: [
+            ...soleContact
+              .left.indices,
+          ],
 
-        type:
-          soleContact
-            .right.type,
+          type:
+            soleContact
+              .left.type,
 
-        minimumDistance:
-          soleContact
-            .right.minimumDistance,
+          minimumDistance:
+            soleContact
+              .left.minimumDistance,
 
-        maximumDistance:
-          soleContact
-            .right.maximumDistance,
-      },
-    }),
+          maximumDistance:
+            soleContact
+              .left.maximumDistance,
+
+          penetrationDepth:
+            soleContact
+              .left.penetrationDepth,
+        },
+
+        right: {
+          vertexCount:
+            soleContact
+              .right.vertexCount,
+
+          edgePointCount:
+            soleContact
+              .right.edgePointCount,
+
+          contactPointCount:
+            soleContact
+              .right.points.length,
+
+          vertexIndices: [
+            ...soleContact
+              .right.indices,
+          ],
+
+          type:
+            soleContact
+              .right.type,
+
+          minimumDistance:
+            soleContact
+              .right.minimumDistance,
+
+          maximumDistance:
+            soleContact
+              .right.maximumDistance,
+
+          penetrationDepth:
+            soleContact
+              .right.penetrationDepth,
+        },
+      }),
       [
         soleContact,
       ],
@@ -1448,6 +1716,7 @@ export default function Wrestler({
             contact:
               contactReport,
 
+            verticalCorrection,
             supported: false,
             edgeDistance: 0,
           };
@@ -1484,6 +1753,7 @@ export default function Wrestler({
           contact:
             contactReport,
 
+          verticalCorrection,
           supported,
           edgeDistance,
         };
@@ -1495,6 +1765,7 @@ export default function Wrestler({
         supportBounds,
         supportPolygon,
         contactReport,
+        verticalCorrection,
       ],
     );
 
@@ -1525,6 +1796,38 @@ export default function Wrestler({
         ?.minimumZ ?? 0,
       balanceReport.supportBounds
         ?.maximumZ ?? 0,
+
+      balanceReport
+        .verticalCorrection,
+
+      balanceReport.contact
+        .leftVertexCount,
+
+      balanceReport.contact
+        .rightVertexCount,
+
+      balanceReport.contact
+        .left.edgePointCount,
+
+      balanceReport.contact
+        .right.edgePointCount,
+
+      balanceReport.contact
+        .left.penetrationDepth,
+
+      balanceReport.contact
+        .right.penetrationDepth,
+
+      balanceReport.contact.type,
+
+      ...balanceReport.contact
+        .activePoints.flatMap(
+          (point) => [
+            point[0],
+            point[1],
+            point[2],
+          ],
+        ),
 
       balanceReport.contact
         .leftVertexCount,
@@ -1722,7 +2025,7 @@ export default function Wrestler({
         role={role}
         side="left"
         shoulder={[
-          -shoulderHalfWidth,
+          shoulderHalfWidth,
           0,
           0,
         ]}
@@ -1756,7 +2059,7 @@ export default function Wrestler({
         role={role}
         side="right"
         shoulder={[
-          shoulderHalfWidth,
+          -shoulderHalfWidth,
           0,
           0,
         ]}
@@ -1831,8 +2134,26 @@ export default function Wrestler({
       <mesh
         position={movedPelvis}
         rotation={pelvisRotationRadians}
+        scale={
+          pelvisSelected
+            ? 1.06
+            : 1
+        }
         castShadow
         receiveShadow
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          selectJoint("pelvis");
+        }}
+        onPointerEnter={(event) => {
+          event.stopPropagation();
+          document.body.style.cursor =
+            "pointer";
+        }}
+        onPointerLeave={() => {
+          document.body.style.cursor =
+            "default";
+        }}
       >
         <boxGeometry
           args={[
@@ -1842,7 +2163,21 @@ export default function Wrestler({
           ]}
         />
         <meshStandardMaterial
-          color={color}
+          color={
+            pelvisSelected
+              ? "#ff8c00"
+              : color
+          }
+          emissive={
+            pelvisSelected
+              ? "#7a2f00"
+              : "#000000"
+          }
+          emissiveIntensity={
+            pelvisSelected
+              ? 0.45
+              : 0
+          }
           roughness={0.7}
         />
       </mesh>
@@ -1876,7 +2211,9 @@ export default function Wrestler({
         }
         color={color}
         selectedJoint={selectedJoint}
-        jointEditEnabled={false}
+        jointEditEnabled={
+          jointEditEnabled
+        }
         pose={displayPose.leftLeg}
         onSelect={selectJoint}
         onPoseChange={() => {}}
@@ -1909,7 +2246,9 @@ export default function Wrestler({
         }
         color={color}
         selectedJoint={selectedJoint}
-        jointEditEnabled={false}
+        jointEditEnabled={
+          jointEditEnabled
+        }
         pose={displayPose.rightLeg}
         onSelect={selectJoint}
         onPoseChange={() => {}}

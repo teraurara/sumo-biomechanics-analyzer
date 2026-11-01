@@ -8,7 +8,6 @@ interface BalanceDiagnosticsProps {
   visible: boolean;
 }
 
-
 function contactLabel(
   type: FootContactType,
 ): string {
@@ -39,27 +38,61 @@ function contactLabel(
   }
 }
 
+function supportLabel(
+  type:
+    BalanceReport[
+      "contact"
+    ]["type"],
+): string {
+  switch (type) {
+    case "area":
+      return "面支持";
+
+    case "line":
+      return "線支持";
+
+    case "point":
+      return "点支持";
+
+    default:
+      return "非接地";
+  }
+}
+
 export default function BalanceDiagnostics({
   report,
   visible,
 }: BalanceDiagnosticsProps) {
-  if (!visible || !report) {
+  if (
+    !visible ||
+    !report
+  ) {
     return null;
   }
 
   const status =
     !report.supported
       ? "支持基底面外"
-      : report.edgeDistance < 0.1
+      : report.edgeDistance <
+          0.1
         ? "基底面の縁付近"
         : "支持基底面内";
 
   const statusColor =
     !report.supported
       ? "#ff7777"
-      : report.edgeDistance < 0.1
+      : report.edgeDistance <
+          0.1
         ? "#ffd84d"
         : "#70e0a0";
+
+  const maximumPenetration =
+    Math.max(
+      report.contact.left
+        .penetrationDepth,
+      report.contact.right
+        .penetrationDepth,
+    );
 
   return (
     <section
@@ -69,7 +102,7 @@ export default function BalanceDiagnostics({
         bottom: 16,
         zIndex: 1000,
         width:
-          "min(310px, calc(100vw - 32px))",
+          "min(340px, calc(100vw - 32px))",
         padding: 14,
         borderRadius: 10,
         background:
@@ -119,25 +152,10 @@ export default function BalanceDiagnostics({
       >
         接触状態：
         {
-          report.contact.type ===
-            "area"
-            ? "面支持"
-            : report.contact.type ===
-                "line"
-              ? "線支持"
-              : report.contact.type ===
-                  "point"
-                ? "点支持"
-                : "非接地"
+          supportLabel(
+            report.contact.type,
+          )
         }
-        {" / "}
-        左{
-          report.contact
-            .leftVertexCount
-        }点・右{
-          report.contact
-            .rightVertexCount
-        }点
       </div>
 
       <div
@@ -148,18 +166,87 @@ export default function BalanceDiagnostics({
         左足：
         {
           contactLabel(
-            report.contact
-              .left.type,
+            report.contact.left.type,
           )
         }
-        {" / "}
-        最短距離
+      </div>
+
+      <div
+        style={{
+          paddingLeft: 12,
+          marginBottom: 8,
+          color:
+            "rgba(255,255,255,0.72)",
+        }}
+      >
+        頂点
+        {
+          report.contact.left
+            .vertexCount
+        }
+        点 / 辺交点
+        {
+          report.contact.left
+            .edgePointCount
+        }
+        点 / 合計
+        {
+          report.contact.left
+            .contactPointCount
+        }
+        点
+      </div>
+
+      <div
+        style={{
+          marginBottom: 4,
+        }}
+      >
+        右足：
+        {
+          contactLabel(
+            report.contact.right.type,
+          )
+        }
+      </div>
+
+      <div
+        style={{
+          paddingLeft: 12,
+          marginBottom: 8,
+          color:
+            "rgba(255,255,255,0.72)",
+        }}
+      >
+        頂点
+        {
+          report.contact.right
+            .vertexCount
+        }
+        点 / 辺交点
+        {
+          report.contact.right
+            .edgePointCount
+        }
+        点 / 合計
+        {
+          report.contact.right
+            .contactPointCount
+        }
+        点
+      </div>
+
+      <div
+        style={{
+          marginBottom: 5,
+        }}
+      >
+        鉛直補正：
         {
           (
-            report.contact
-              .left.minimumDistance *
+            report.verticalCorrection *
             100
-          ).toFixed(1)
+          ).toFixed(2)
         }
         cm
       </div>
@@ -167,43 +254,71 @@ export default function BalanceDiagnostics({
       <div
         style={{
           marginBottom: 9,
+          color:
+            maximumPenetration >
+            0.002
+              ? "#ff7777"
+              : "rgba(255,255,255,0.72)",
+          fontWeight:
+            maximumPenetration >
+            0.002
+              ? 700
+              : 400,
         }}
       >
-        右足：
-        {
-          contactLabel(
-            report.contact
-              .right.type,
-          )
-        }
-        {" / "}
-        最短距離
+        最大貫通：
         {
           (
-            report.contact
-              .right.minimumDistance *
+            maximumPenetration *
             100
-          ).toFixed(1)
+          ).toFixed(2)
         }
         cm
+        {
+          maximumPenetration >
+          0.002
+            ? " ⚠"
+            : ""
+        }
       </div>
+
+      <hr
+        style={{
+          margin: "9px 0",
+          border: 0,
+          borderTop:
+            "1px solid rgba(255,255,255,0.15)",
+        }}
+      />
 
       <div>
         重心 X：
-        {report.centerOfMassWorld[0]
-          .toFixed(3)} m
+        {
+          report
+            .centerOfMassWorld[0]
+            .toFixed(3)
+        }
+        m
       </div>
 
       <div>
         重心 Y：
-        {report.centerOfMassWorld[1]
-          .toFixed(3)} m
+        {
+          report
+            .centerOfMassWorld[1]
+            .toFixed(3)
+        }
+        m
       </div>
 
       <div>
         重心 Z：
-        {report.centerOfMassWorld[2]
-          .toFixed(3)} m
+        {
+          report
+            .centerOfMassWorld[2]
+            .toFixed(3)
+        }
+        m
       </div>
 
       <div
@@ -212,8 +327,13 @@ export default function BalanceDiagnostics({
         }}
       >
         最寄りの支持端まで：
-        {(report.edgeDistance * 100)
-          .toFixed(1)} cm
+        {
+          (
+            report.edgeDistance *
+            100
+          ).toFixed(1)
+        }
+        cm
       </div>
 
       <p
@@ -225,9 +345,9 @@ export default function BalanceDiagnostics({
           lineHeight: 1.45,
         }}
       >
-        現在は静的な幾何判定です。
-        地面反力、運動速度、相手から受ける力は
-        まだ含みません。
+        足裏頂点と足裏辺の交点から
+        支持状態を判定しています。
+        現時点では静的な幾何判定です。
       </p>
     </section>
   );

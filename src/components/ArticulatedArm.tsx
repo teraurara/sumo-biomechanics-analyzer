@@ -113,7 +113,6 @@ function SelectableJoint({
 
 
 export default function ArticulatedArm({
-  role,
   side,
   shoulder,
   upperArmLength,
@@ -164,7 +163,6 @@ export default function ArticulatedArm({
     selectedJoint === wristName;
 
   const editable =
-    role === "subject" &&
     jointEditEnabled &&
     (
       selectedIsShoulder ||

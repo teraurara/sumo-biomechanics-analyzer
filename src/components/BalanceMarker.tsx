@@ -1,7 +1,12 @@
-import { useMemo } from "react";
+import {
+  useMemo,
+} from "react";
+
 import * as THREE from "three";
 
-import { Line } from "@react-three/drei";
+import {
+  Line,
+} from "@react-three/drei";
 
 import type {
   BalanceReport,
@@ -19,17 +24,64 @@ function getStatusColor(
     return "#ff4050";
   }
 
-  if (report.edgeDistance < 0.1) {
+  if (
+    report.edgeDistance <
+    0.1
+  ) {
     return "#ffd84d";
   }
 
   return "#35d07f";
 }
 
+function ContactPoint({
+  point,
+  color,
+  name,
+}: {
+  point: [
+    number,
+    number,
+    number,
+  ];
+  color: string;
+  name: string;
+}) {
+  return (
+    <mesh
+      name={name}
+      position={[
+        point[0],
+        point[1] + 0.018,
+        point[2],
+      ]}
+      renderOrder={35}
+    >
+      <sphereGeometry
+        args={[
+          0.026,
+          14,
+          14,
+        ]}
+      />
+
+      <meshBasicMaterial
+        color={color}
+        depthTest={false}
+      />
+    </mesh>
+  );
+}
+
 export default function BalanceMarker({
   report,
   visible,
 }: BalanceMarkerProps) {
+  /*
+   * Hookは早期returnより前で必ず呼ぶ。
+   * reportがnullから値ありへ変化しても
+   * Hook順序を維持する。
+   */
   const supportShape =
     useMemo(() => {
       if (
@@ -75,7 +127,10 @@ export default function BalanceMarker({
       report,
     ]);
 
-  if (!visible || !report) {
+  if (
+    !visible ||
+    !report
+  ) {
     return null;
   }
 
@@ -91,59 +146,45 @@ export default function BalanceMarker({
   const activePoints =
     report.contact.activePoints;
 
+  const maximumPenetration =
+    Math.max(
+      report.contact.left
+        .penetrationDepth,
+      report.contact.right
+        .penetrationDepth,
+    );
+
   return (
     <group>
       {report.contact.leftPoints.map(
-        (point, index) => (
-          <mesh
-            key={`left-contact-${index}`}
-            position={[
-              point[0],
-              point[1] + 0.018,
-              point[2],
-            ]}
-            renderOrder={35}
-          >
-            <sphereGeometry
-              args={[
-                0.026,
-                14,
-                14,
-              ]}
-            />
-
-            <meshBasicMaterial
-              color="#36c6b0"
-              depthTest={false}
-            />
-          </mesh>
+        (
+          point,
+          index,
+        ) => (
+          <ContactPoint
+            key={
+              `left-contact-${index}`
+            }
+            point={point}
+            color="#36c6b0"
+            name="leftSoleContact"
+          />
         ),
       )}
 
       {report.contact.rightPoints.map(
-        (point, index) => (
-          <mesh
-            key={`right-contact-${index}`}
-            position={[
-              point[0],
-              point[1] + 0.018,
-              point[2],
-            ]}
-            renderOrder={35}
-          >
-            <sphereGeometry
-              args={[
-                0.026,
-                14,
-                14,
-              ]}
-            />
-
-            <meshBasicMaterial
-              color="#00bfff"
-              depthTest={false}
-            />
-          </mesh>
+        (
+          point,
+          index,
+        ) => (
+          <ContactPoint
+            key={
+              `right-contact-${index}`
+            }
+            point={point}
+            color="#00bfff"
+            name="rightSoleContact"
+          />
         ),
       )}
 
@@ -198,6 +239,73 @@ export default function BalanceMarker({
           depthTest={false}
         />
       )}
+
+      {supportShape && (
+        <mesh
+          rotation={[
+            Math.PI / 2,
+            0,
+            0,
+          ]}
+          position={[
+            0,
+            projected[1] +
+              0.004,
+            0,
+          ]}
+          renderOrder={29}
+        >
+          <shapeGeometry
+            args={[
+              supportShape,
+            ]}
+          />
+
+          <meshBasicMaterial
+            color="#36c6b0"
+            transparent
+            opacity={0.2}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      )}
+
+      {maximumPenetration >
+        0.002 && (
+        <mesh
+          position={[
+            activePoints[0]?.[0] ??
+              projected[0],
+            projected[1] +
+              0.035,
+            activePoints[0]?.[2] ??
+              projected[2],
+          ]}
+          rotation={[
+            -Math.PI / 2,
+            0,
+            0,
+          ]}
+          renderOrder={38}
+        >
+          <ringGeometry
+            args={[
+              0.12,
+              0.17,
+              32,
+            ]}
+          />
+
+          <meshBasicMaterial
+            color="#ff2020"
+            transparent
+            opacity={0.95}
+            depthTest={false}
+          />
+        </mesh>
+      )}
+
       <mesh
         position={center}
         renderOrder={30}
@@ -232,7 +340,8 @@ export default function BalanceMarker({
       <mesh
         position={[
           projected[0],
-          projected[1] + 0.01,
+          projected[1] +
+            0.01,
           projected[2],
         ]}
         rotation={[
@@ -257,36 +366,6 @@ export default function BalanceMarker({
           depthTest={false}
         />
       </mesh>
-
-      {supportShape && (
-        <mesh
-          rotation={[
-            Math.PI / 2,
-            0,
-            0,
-          ]}
-          position={[
-            0,
-            projected[1] + 0.004,
-            0,
-          ]}
-          renderOrder={29}
-        >
-          <shapeGeometry
-            args={[
-              supportShape,
-            ]}
-          />
-
-          <meshBasicMaterial
-            color="#36c6b0"
-            transparent
-            opacity={0.2}
-            depthWrite={false}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      )}
     </group>
   );
 }
